@@ -1,6 +1,7 @@
 package com.cycoel.gymtracker.feature.workout
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -28,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -87,6 +90,7 @@ fun WorkoutScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
@@ -124,34 +128,43 @@ fun WorkoutScreen(
         floatingActionButton = {
             when (selectedTab) {
                 WorkoutMasterDataTab.PLANS -> {
-                    ExtendedFloatingActionButton(
-                        onClick = onCreatePlan,
-                        shape = MaterialTheme.shapes.large,
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                        text = { Text("Plan") },
-                    )
+                    if (!plansState.isLoading && !plansState.isEmpty) {
+                        ExtendedFloatingActionButton(
+                            onClick = onCreatePlan,
+                            modifier = Modifier.semantics { contentDescription = "Add Plan" },
+                            shape = MaterialTheme.shapes.large,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                            text = { Text("Plan") },
+                        )
+                    }
                 }
                 WorkoutMasterDataTab.EXERCISES -> {
-                    ExtendedFloatingActionButton(
-                        onClick = exercisesViewModel::onOpenCreateEditor,
-                        shape = MaterialTheme.shapes.large,
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                        text = { Text("Exercise") },
-                    )
+                    if (!exercisesState.isLoading && exercisesState.totalExerciseCount > 0) {
+                        ExtendedFloatingActionButton(
+                            onClick = exercisesViewModel::onOpenCreateEditor,
+                            modifier = Modifier.semantics { contentDescription = "Add Exercise" },
+                            shape = MaterialTheme.shapes.large,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                            text = { Text("Exercise") },
+                        )
+                    }
                 }
                 WorkoutMasterDataTab.CATEGORIES -> {
-                    ExtendedFloatingActionButton(
-                        onClick = categoriesViewModel::onOpenCreateEditor,
-                        shape = MaterialTheme.shapes.large,
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                        text = { Text("Category") },
-                    )
+                    if (!categoriesState.isLoading && categoriesState.items.isNotEmpty()) {
+                        ExtendedFloatingActionButton(
+                            onClick = categoriesViewModel::onOpenCreateEditor,
+                            modifier = Modifier.semantics { contentDescription = "Add Category" },
+                            shape = MaterialTheme.shapes.large,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                            text = { Text("Category") },
+                        )
+                    }
                 }
             }
         },

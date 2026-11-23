@@ -23,49 +23,69 @@ import com.cycoel.gymtracker.domain.model.AppTheme
 // ─────────────────────────────────────────────────────────────────────────────
 
 private val LightColorScheme = lightColorScheme(
-    primary            = LightPrimary,
-    onPrimary          = LightOnPrimary,
-    primaryContainer   = LightPrimaryContainer,
-    onPrimaryContainer = LightOnPrimaryContainer,
+    primary              = LightPrimary,
+    onPrimary            = LightOnPrimary,
+    primaryContainer     = LightPrimaryContainer,
+    onPrimaryContainer   = LightOnPrimaryContainer,
 
-    background         = LightBackground,
-    onBackground       = LightText,
+    secondary            = LightPrimary,
+    onSecondary          = LightOnPrimary,
+    secondaryContainer   = LightPrimaryContainer,
+    onSecondaryContainer = LightOnPrimaryContainer,
 
-    surface            = LightSurface,
-    onSurface          = LightText,
-    surfaceVariant     = LightSurfaceAlt,
-    onSurfaceVariant   = LightTextMuted,
+    background           = LightBackground,
+    onBackground         = LightText,
 
-    outline            = LightBorder,
-    outlineVariant     = LightBorder,
+    surface              = LightSurface,
+    onSurface            = LightText,
+    surfaceVariant       = LightSurfaceAlt,
+    onSurfaceVariant     = LightTextMuted,
+    surfaceContainerLowest = LightSurface,
+    surfaceContainerLow  = LightBackground,
+    surfaceContainer     = LightSurface,
+    surfaceContainerHigh = LightSurfaceAlt,
+    surfaceContainerHighest = LightSurfaceAlt,
 
-    error              = LightError,
-    onError            = LightOnError,
-    errorContainer     = LightErrorContainer,
-    onErrorContainer   = LightOnErrorContainer,
+    outline              = LightBorder,
+    outlineVariant       = LightBorder,
+
+    error                = LightError,
+    onError              = LightOnError,
+    errorContainer       = LightErrorContainer,
+    onErrorContainer     = LightOnErrorContainer,
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary            = DarkPrimary,
-    onPrimary          = DarkOnPrimary,
-    primaryContainer   = DarkPrimaryContainer,
-    onPrimaryContainer = DarkOnPrimaryContainer,
+    primary              = DarkPrimary,
+    onPrimary            = DarkOnPrimary,
+    primaryContainer     = DarkPrimaryContainer,
+    onPrimaryContainer   = DarkOnPrimaryContainer,
 
-    background         = DarkBackground,
-    onBackground       = DarkText,
+    secondary            = DarkPrimary,
+    onSecondary          = DarkOnPrimary,
+    secondaryContainer   = DarkPrimaryContainer,
+    onSecondaryContainer = DarkOnPrimaryContainer,
 
-    surface            = DarkSurface,
-    onSurface          = DarkText,
-    surfaceVariant     = DarkSurfaceAlt,
-    onSurfaceVariant   = DarkTextMuted,
+    background           = DarkBackground,
+    onBackground         = DarkText,
 
-    outline            = DarkBorder,
-    outlineVariant     = DarkBorder,
+    surface              = DarkSurface,
+    onSurface            = DarkText,
+    surfaceVariant       = DarkSurfaceAlt,
+    onSurfaceVariant     = DarkTextMuted,
+    surfaceContainerLowest = DarkBackground,
+    surfaceContainerLow  = DarkSurface,
+    surfaceContainer     = DarkSurface,
+    surfaceContainerHigh = DarkSurfaceAlt,
+    surfaceContainerHighest = DarkSurfaceAlt,
 
-    error              = DarkError,
-    onError            = DarkOnError,
-    errorContainer     = DarkErrorContainer,
-    onErrorContainer   = DarkOnErrorContainer,
+    outline              = DarkBorder,
+    outlineVariant       = DarkBorder,
+
+    error                = DarkError,
+    onError              = DarkOnError,
+    errorContainer       = DarkErrorContainer,
+    onErrorContainer     = DarkOnErrorContainer,
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
