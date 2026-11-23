@@ -1,19 +1,237 @@
 package com.cycoel.gymtracker.feature.workout
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cycoel.gymtracker.domain.model.ListViewMode
+import com.cycoel.gymtracker.feature.categories.CategoriesTabContent
+import com.cycoel.gymtracker.feature.categories.CategoriesViewModel
+import com.cycoel.gymtracker.feature.exercises.ExercisesTabContent
+import com.cycoel.gymtracker.feature.exercises.ExercisesViewModel
+import com.cycoel.gymtracker.feature.plans.PlansTabContent
+import com.cycoel.gymtracker.feature.plans.PlansViewModel
 
-// Milestone 0 placeholder.
-// Milestone 2: implement Workout Plans & Exercise list (PRD §5.3).
-// Milestone 3: implement Workout Session & Set Recording (PRD §5.4).
+private enum class WorkoutMasterDataTab(val label: String) {
+    PLANS("Plans"),
+    EXERCISES("Exercises"),
+    CATEGORIES("Categories"),
+}
+
+/**
+ * Workout hub screen hosting Milestone 2 Master Data sub-tabs:
+ * Plans, Exercises, and Categories (PRD §4, §5.1–§5.3).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WorkoutScreen() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(text = "Workout", style = MaterialTheme.typography.headlineMedium)
+fun WorkoutScreen(
+    onCreatePlan: () -> Unit,
+    onEditPlan: (String) -> Unit,
+    plansViewModel: PlansViewModel = hiltViewModel(),
+    exercisesViewModel: ExercisesViewModel = hiltViewModel(),
+    categoriesViewModel: CategoriesViewModel = hiltViewModel(),
+) {
+    var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
+    val selectedTab = WorkoutMasterDataTab.entries[selectedTabIndex]
+
+    val plansState by plansViewModel.uiState.collectAsStateWithLifecycle()
+    val exercisesState by exercisesViewModel.uiState.collectAsStateWithLifecycle()
+    val categoriesState by categoriesViewModel.uiState.collectAsStateWithLifecycle()
+
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(plansState.userMessage, plansState.errorMessage) {
+        val message = plansState.errorMessage ?: plansState.userMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        plansViewModel.onConsumeMessages()
+    }
+
+    LaunchedEffect(exercisesState.userMessage, exercisesState.errorMessage) {
+        val message = exercisesState.errorMessage ?: exercisesState.userMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        exercisesViewModel.onConsumeMessages()
+    }
+
+    LaunchedEffect(categoriesState.userMessage, categoriesState.errorMessage) {
+        val message = categoriesState.errorMessage ?: categoriesState.userMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        categoriesViewModel.onConsumeMessages()
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = "Workout",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
+                actions = {
+                    if (selectedTab == WorkoutMasterDataTab.EXERCISES) {
+                        val isList = exercisesState.viewMode == ListViewMode.LIST
+                        IconButton(onClick = exercisesViewModel::onToggleViewMode) {
+                            Icon(
+                                imageVector = if (isList) {
+                                    Icons.Default.GridView
+                                } else {
+                                    Icons.AutoMirrored.Filled.ViewList
+                                },
+                                contentDescription = if (isList) {
+                                    "Switch to card view"
+                                } else {
+                                    "Switch to list view"
+                                },
+                            )
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+            )
+        },
+        floatingActionButton = {
+            when (selectedTab) {
+                WorkoutMasterDataTab.PLANS -> {
+                    ExtendedFloatingActionButton(
+                        onClick = onCreatePlan,
+                        shape = MaterialTheme.shapes.large,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                        text = { Text("Plan") },
+                    )
+                }
+                WorkoutMasterDataTab.EXERCISES -> {
+                    ExtendedFloatingActionButton(
+                        onClick = exercisesViewModel::onOpenCreateEditor,
+                        shape = MaterialTheme.shapes.large,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                        text = { Text("Exercise") },
+                    )
+                }
+                WorkoutMasterDataTab.CATEGORIES -> {
+                    ExtendedFloatingActionButton(
+                        onClick = categoriesViewModel::onOpenCreateEditor,
+                        shape = MaterialTheme.shapes.large,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                        text = { Text("Category") },
+                    )
+                }
+            }
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            PrimaryTabRow(
+                selectedTabIndex = selectedTabIndex,
+                containerColor = MaterialTheme.colorScheme.background,
+            ) {
+                WorkoutMasterDataTab.entries.forEachIndexed { index, tab ->
+                    Tab(
+                        selected = selectedTabIndex == index,
+                        onClick = { selectedTabIndex = index },
+                        text = { Text(tab.label) },
+                    )
+                }
+            }
+
+            when (selectedTab) {
+                WorkoutMasterDataTab.PLANS -> {
+                    PlansTabContent(
+                        uiState = plansState,
+                        onCreatePlan = onCreatePlan,
+                        onEditPlan = onEditPlan,
+                        onArchivePlan = plansViewModel::onArchivePlan,
+                        onRestorePlan = plansViewModel::onRestorePlan,
+                        onRequestDeletePlan = plansViewModel::onRequestDeletePlan,
+                        onDismissDeletePlan = plansViewModel::onDismissDeletePlan,
+                        onConfirmDeletePlan = plansViewModel::onConfirmDeletePlan,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                WorkoutMasterDataTab.EXERCISES -> {
+                    ExercisesTabContent(
+                        uiState = exercisesState,
+                        onQueryChange = exercisesViewModel::onQueryChange,
+                        onToggleTypeFilter = exercisesViewModel::onToggleTypeFilter,
+                        onToggleCategoryFilter = exercisesViewModel::onToggleCategoryFilter,
+                        onToggleIncludeArchived = exercisesViewModel::onToggleIncludeArchived,
+                        onClearFilters = exercisesViewModel::onClearFilters,
+                        onOpenCreateEditor = exercisesViewModel::onOpenCreateEditor,
+                        onOpenEditEditor = exercisesViewModel::onOpenEditEditor,
+                        onDismissEditor = exercisesViewModel::onDismissEditor,
+                        onEditorNameChange = exercisesViewModel::onEditorNameChange,
+                        onEditorTypeChange = exercisesViewModel::onEditorTypeChange,
+                        onEditorToggleCategory = exercisesViewModel::onEditorToggleCategory,
+                        onOpenInlineCategoryDialog = exercisesViewModel::onOpenInlineCategoryDialog,
+                        onDismissInlineCategoryDialog = exercisesViewModel::onDismissInlineCategoryDialog,
+                        onInlineCategoryNameChange = exercisesViewModel::onInlineCategoryNameChange,
+                        onConfirmInlineCategory = exercisesViewModel::onConfirmInlineCategory,
+                        onSaveEditor = exercisesViewModel::onSaveEditor,
+                        onArchiveExercise = exercisesViewModel::onArchiveExercise,
+                        onRestoreExercise = exercisesViewModel::onRestoreExercise,
+                        onRequestDeleteExercise = exercisesViewModel::onRequestDeleteExercise,
+                        onDismissDeleteExercise = exercisesViewModel::onDismissDeleteExercise,
+                        onConfirmDeleteExercise = exercisesViewModel::onConfirmDeleteExercise,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                WorkoutMasterDataTab.CATEGORIES -> {
+                    CategoriesTabContent(
+                        uiState = categoriesState,
+                        onSortModeChange = categoriesViewModel::onSortModeChange,
+                        onOpenCreateEditor = categoriesViewModel::onOpenCreateEditor,
+                        onOpenRenameEditor = categoriesViewModel::onOpenRenameEditor,
+                        onDismissEditor = categoriesViewModel::onDismissEditor,
+                        onEditorNameChange = categoriesViewModel::onEditorNameChange,
+                        onSaveEditor = categoriesViewModel::onSaveEditor,
+                        onMoveCategory = categoriesViewModel::onMoveCategory,
+                        onRequestDeleteCategory = categoriesViewModel::onRequestDeleteCategory,
+                        onDismissDeleteCategory = categoriesViewModel::onDismissDeleteCategory,
+                        onConfirmDeleteCategory = categoriesViewModel::onConfirmDeleteCategory,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
     }
 }

@@ -37,3 +37,14 @@ This log records confirmed product decisions and engineering implementation choi
 | ENG-08 | 2026-11-24 | Canonical integer-milligram weights stored as `Long` (`weight_mg`) and canonical PR values as `Long` (`value_canonical`) | Prevents 32-bit integer overflow (e.g., high weights or `weightMg * reps` volume aggregates) and avoids floating-point conversion drift (PRD §5.5; TA §6). |
 | ENG-09 | 2026-11-24 | Single canonical `AppTheme` enum in `domain.model.UserPreferences` shared by DataStore and Compose theme | Eliminates duplicate theme enums between `core.ui.theme` and `domain.model` ahead of Milestone 7. |
 | ENG-10 | 2026-11-24 | Robolectric `4.14.1` (`@Config(sdk = [34])`) + `room-testing` + `coroutines-test` as `testImplementation`-only dependencies | Enables real SQLite Room integration tests and schema validation inside JVM `testDebugUnitTest` on JDK 17 with zero production APK impact, alongside `androidTest` `MigrationTestHelper` for on-device runs. |
+
+---
+
+## Engineering Decisions (Milestone 2)
+
+| ID | Date | Decision | Rationale |
+|---|---|---|---|
+| ENG-11 | 2026-11-24 | Workout tab hub hosts 3 sub-tabs (`Plans`, `Exercises`, `Categories`) matching `docs/design/1 · Dashboard & Master Data.png`, with `PlanBuilderScreen` on dedicated full-screen routes (`plan_builder` / `plan_builder/{planId}`) hiding the bottom navigation bar | Aligns directly with PRD §4 & design mockup while keeping bottom CTA uncluttered during plan editing. |
+| ENG-12 | 2026-11-24 | Active Plan cards expose `Edit Plan` (and overflow Edit/Archive/Delete) in M2 rather than a non-functional `Start Workout` button | Prevents dead buttons during M2 while preserving M2 scope boundaries; `Start Workout` primary CTA will be added in Milestone 3. |
+| ENG-13 | 2026-11-24 | Lightweight custom `VerticalDragReorderState` (`pointerInput` drag on handle + accessible Move Up / Move Down buttons) instead of adding a third-party drag-drop library | Keeps production dependencies minimal while providing genuine functional drag-and-drop and TalkBack-accessible reordering for both Categories and Plan Builder. |
+| ENG-14 | 2026-11-24 | Added explicit `androidx-lifecycle-runtime-compose` (`2.8.7`) dependency for `collectAsStateWithLifecycle()` | Matches `docs/TECHNICAL_ARCHITECTURE.md` §13 (`Lifecycle ViewModel + runtime compose`) for lifecycle-aware Compose state collection. |

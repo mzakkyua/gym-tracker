@@ -41,24 +41,29 @@ fun GymTrackerApp(
 
     // Milestone 3: replace with actual WorkoutViewModel state.
     val isWorkoutActive = false
+    val showBottomBar = TopLevelDestination.entries.any { destination ->
+        currentDestination?.hierarchy?.any { it.route == destination.route } == true
+    } || currentDestination == null
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
-            GymTrackerBottomBar(
-                currentDestination = currentDestination,
-                isWorkoutActive    = isWorkoutActive,
-                onNavigate         = { destination ->
-                    navController.navigate(destination.route) {
-                        // Avoid stacking destinations; pop back to start.
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
+            if (showBottomBar) {
+                GymTrackerBottomBar(
+                    currentDestination = currentDestination,
+                    isWorkoutActive = isWorkoutActive,
+                    onNavigate = { destination ->
+                        navController.navigate(destination.route) {
+                            // Avoid stacking destinations; pop back to start.
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
                         }
-                        launchSingleTop = true
-                        restoreState    = true
-                    }
-                },
-            )
+                    },
+                )
+            }
         },
     ) { innerPadding ->
         GymTrackerNavGraph(

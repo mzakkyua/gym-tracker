@@ -1,0 +1,384 @@
+package com.cycoel.gymtracker.feature.exercises
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.cycoel.gymtracker.core.ui.components.ArchivedBadgeChip
+import com.cycoel.gymtracker.core.ui.components.CategoryBadgeChip
+import com.cycoel.gymtracker.core.ui.components.ConfirmDeleteDialog
+import com.cycoel.gymtracker.core.ui.components.EmptyStateCard
+import com.cycoel.gymtracker.core.ui.components.ExerciseEditorDialog
+import com.cycoel.gymtracker.core.ui.components.ExerciseTypeChip
+import com.cycoel.gymtracker.core.ui.components.displayLabel
+import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
+import com.cycoel.gymtracker.domain.model.EntityLifecycle
+import com.cycoel.gymtracker.domain.model.Exercise
+import com.cycoel.gymtracker.domain.model.ExerciseType
+import com.cycoel.gymtracker.domain.model.ListViewMode
+
+@Composable
+fun ExercisesTabContent(
+    uiState: ExercisesUiState,
+    onQueryChange: (String) -> Unit,
+    onToggleTypeFilter: (ExerciseType) -> Unit,
+    onToggleCategoryFilter: (String) -> Unit,
+    onToggleIncludeArchived: () -> Unit,
+    onClearFilters: () -> Unit,
+    onOpenCreateEditor: () -> Unit,
+    onOpenEditEditor: (Exercise) -> Unit,
+    onDismissEditor: () -> Unit,
+    onEditorNameChange: (String) -> Unit,
+    onEditorTypeChange: (ExerciseType) -> Unit,
+    onEditorToggleCategory: (String) -> Unit,
+    onOpenInlineCategoryDialog: () -> Unit,
+    onDismissInlineCategoryDialog: () -> Unit,
+    onInlineCategoryNameChange: (String) -> Unit,
+    onConfirmInlineCategory: () -> Unit,
+    onSaveEditor: () -> Unit,
+    onArchiveExercise: (Exercise) -> Unit,
+    onRestoreExercise: (Exercise) -> Unit,
+    onRequestDeleteExercise: (Exercise) -> Unit,
+    onDismissDeleteExercise: () -> Unit,
+    onConfirmDeleteExercise: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxSize()) {
+        // Search input
+        OutlinedTextField(
+            value = uiState.filter.query,
+            onValueChange = onQueryChange,
+            placeholder = { Text("Search exercise name...") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = {
+                if (uiState.filter.query.isNotEmpty()) {
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(Icons.Default.Close, contentDescription = "Clear search")
+                    }
+                }
+            },
+            singleLine = true,
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+
+        // Type + Category + Archived filter chips (OR within group, AND across groups — PRD §5.1)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val allSelected = !uiState.filter.hasActiveFilters
+            FilterChip(
+                selected = allSelected,
+                onClick = onClearFilters,
+                label = { Text("All") },
+            )
+            ExerciseType.entries.forEach { type ->
+                FilterChip(
+                    selected = type in uiState.filter.selectedTypes,
+                    onClick = { onToggleTypeFilter(type) },
+                    label = { Text(type.displayLabel()) },
+                )
+            }
+            uiState.categories.forEach { category ->
+                FilterChip(
+                    selected = category.id in uiState.filter.selectedCategoryIds,
+                    onClick = { onToggleCategoryFilter(category.id) },
+                    label = { Text(category.name) },
+                )
+            }
+            FilterChip(
+                selected = uiState.filter.includeArchived,
+                onClick = onToggleIncludeArchived,
+                label = { Text("Show Archived") },
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        when {
+            uiState.isLoading -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+            uiState.totalExerciseCount == 0 -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
+                ) {
+                    EmptyStateCard(
+                        icon = Icons.Default.FitnessCenter,
+                        title = "No exercises yet",
+                        description = "Create your personal exercise list. Gym Tracker does not include a built-in library so every exercise fits your training.",
+                        actionLabel = "Create Exercise",
+                        onAction = onOpenCreateEditor,
+                    )
+                }
+            }
+            uiState.items.isEmpty() -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
+                ) {
+                    EmptyStateCard(
+                        icon = Icons.Default.Search,
+                        title = "No matching exercises",
+                        description = "Try adjusting your search or selected filters.",
+                        actionLabel = "Clear Filters",
+                        onAction = onClearFilters,
+                    )
+                }
+            }
+            uiState.viewMode == ListViewMode.LIST -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(uiState.items, key = { it.exercise.id }) { item ->
+                        ExerciseItemCard(
+                            item = item,
+                            compact = false,
+                            onEdit = { onOpenEditEditor(item.exercise) },
+                            onArchive = { onArchiveExercise(item.exercise) },
+                            onRestore = { onRestoreExercise(item.exercise) },
+                            onDelete = { onRequestDeleteExercise(item.exercise) },
+                        )
+                    }
+                }
+            }
+            else -> {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(uiState.items, key = { it.exercise.id }) { item ->
+                        ExerciseItemCard(
+                            item = item,
+                            compact = true,
+                            onEdit = { onOpenEditEditor(item.exercise) },
+                            onArchive = { onArchiveExercise(item.exercise) },
+                            onRestore = { onRestoreExercise(item.exercise) },
+                            onDelete = { onRequestDeleteExercise(item.exercise) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    val editorState = uiState.editor
+    if (editorState != null) {
+        ExerciseEditorDialog(
+            state = editorState,
+            availableCategories = uiState.categories,
+            onNameChange = onEditorNameChange,
+            onTypeChange = onEditorTypeChange,
+            onToggleCategory = onEditorToggleCategory,
+            onOpenInlineCategory = onOpenInlineCategoryDialog,
+            onDismissInlineCategory = onDismissInlineCategoryDialog,
+            onInlineCategoryNameChange = onInlineCategoryNameChange,
+            onConfirmInlineCategory = onConfirmInlineCategory,
+            onSave = onSaveEditor,
+            onDismiss = onDismissEditor,
+        )
+    }
+
+    val pendingDelete = uiState.pendingDeleteExercise
+    if (pendingDelete != null) {
+        ConfirmDeleteDialog(
+            title = "Delete \"${pendingDelete.name}\"?",
+            message = "This removes the exercise from active management. If it is still referenced by existing plans or workout history, a historical reference is preserved so your data stays intact.",
+            onConfirm = onConfirmDeleteExercise,
+            onDismiss = onDismissDeleteExercise,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ExerciseItemCard(
+    item: ExerciseListItemUi,
+    compact: Boolean,
+    onEdit: () -> Unit,
+    onArchive: () -> Unit,
+    onRestore: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val exercise = item.exercise
+    val isArchived = exercise.lifecycle == EntityLifecycle.ARCHIVED
+    val extendedColors = LocalGymTrackerColors.current
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onEdit),
+        shape = MaterialTheme.shapes.medium, // 16dp
+        colors = CardDefaults.cardColors(
+            containerColor = if (isArchived) extendedColors.surfaceAlt else MaterialTheme.colorScheme.surface,
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = exercise.name,
+                    style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isArchived) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = if (compact) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Box {
+                    IconButton(
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "More options for ${exercise.name}",
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Edit") },
+                            onClick = {
+                                menuExpanded = false
+                                onEdit()
+                            },
+                        )
+                        if (isArchived) {
+                            DropdownMenuItem(
+                                text = { Text("Restore") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onRestore()
+                                },
+                            )
+                        } else {
+                            DropdownMenuItem(
+                                text = { Text("Archive") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onArchive()
+                                },
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "Delete Permanently",
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onDelete()
+                            },
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(end = 8.dp),
+            ) {
+                ExerciseTypeChip(type = exercise.type)
+                if (isArchived) {
+                    ArchivedBadgeChip()
+                }
+                item.categories.forEach { category ->
+                    CategoryBadgeChip(name = category.name)
+                }
+            }
+
+            if (isArchived && !compact) {
+                Spacer(modifier = Modifier.height(6.dp))
+                TextButton(
+                    onClick = onRestore,
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                ) {
+                    Text("Restore Exercise")
+                }
+            }
+        }
+    }
+}
