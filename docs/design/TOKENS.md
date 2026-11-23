@@ -1,0 +1,3 @@
+LIGHT: bg F6F7FB | surface FFFFFF | surfaceAlt EEF0F6 | primary 2F5BEA | onPrimary FFFFFF | primaryContainer E3EAFF | text 111827 | textMuted 6B7280 | border E5E7EB | success 15803D (container DCFCE7) | pr B45309 (container FEF3C7) | error DC2626 (container FEE2E2)
+DARK: bg 0F1115 | surface 1A1D23 | surfaceAlt 242830 | primary 8FA9FF | onPrimary 0F1C4D | primaryContainer 233266 | text F3F4F6 | textMuted 9CA3AF | border 2E333D | success 4ADE80 (14351F) | pr FBBF24 (3A2C0B) | error F87171 (3F1618)
+FONT: Inter. Skala teks: Display 32, Headline 24, Title 18, Body 14, Label 12, Caption 11. Radius card 16, tombol 24, chip 8.

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        PERMISSIONS — Milestone 0
+        ─────────────────────────
+        Intentionally minimal. No INTERNET permission (PRD §6, HANDOFF §3).
+
+        Permissions added in future milestones:
+          Milestone 3 (Rest Timer):  SCHEDULE_EXACT_ALARM, POST_NOTIFICATIONS,
+                                     RECEIVE_BOOT_COMPLETED, VIBRATE, FOREGROUND_SERVICE (if needed)
+          Milestone 6 (Backup):      No extra permissions needed — Storage Access Framework
+                                     uses document picker intent, no WRITE_EXTERNAL_STORAGE.
+    -->
+
+    <application
+        android:name=".GymTrackerApplication"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.GymTracker"
+
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.GymTracker">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+    </application>
+
+</manifest>
