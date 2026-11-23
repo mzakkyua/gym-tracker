@@ -5,8 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.cycoel.gymtracker.app.ui.GymTrackerApp
-import com.cycoel.gymtracker.core.ui.theme.AppTheme
 import com.cycoel.gymtracker.core.ui.theme.GymTrackerTheme
+import com.cycoel.gymtracker.domain.model.AppTheme
 import dagger.hilt.android.AndroidEntryPoint
 
 // ─────────────────────────────────────────────────────────────────────────────

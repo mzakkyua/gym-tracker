@@ -25,3 +25,15 @@ This log records confirmed product decisions and engineering implementation choi
 | ENG-03 | 2026-11-23 | Adaptive vector launcher icon (`mipmap-anydpi-v26`) using primary color `#2F5BEA` | `minSdk = 26` guarantees native adaptive icon support on all target devices without legacy PNG density duplication. Final artwork deferred to pre-release polish. |
 | ENG-04 | 2026-11-23 | `FontFamily.SansSerif` fallback in `Type.kt` until Inter `.ttf` font files are bundled | Keeps M0 self-contained and offline-buildable without unverified binary font downloads; exact type scale from `docs/design/TOKENS.md` is already configured. |
 | ENG-05 | 2026-11-23 | Chart library and XLSX library deferred to technical spikes before Milestone 5 & 6 | Explicitly required by `docs/GYM_TRACKER_PRD.md` §10 and `docs/TECHNICAL_ARCHITECTURE.md` §13. |
+
+---
+
+## Engineering Decisions (Milestone 1)
+
+| ID | Date | Decision | Rationale |
+|---|---|---|---|
+| ENG-06 | 2026-11-24 | Nullable `reserved_normalized_name` column with SQLite `UNIQUE` index on `exercises` | Enforces PRD §5.1 & TA §4.1 at the database level: active, archived, and plan-referenced deleted tombstones reserve their normalized name, while releasing `reserved_normalized_name = NULL` lets a new Exercise with a new UUID reuse the name without corrupting old tombstones or history snapshots. |
+| ENG-07 | 2026-11-24 | Normalized 3-table singleton schema (`active_workout_draft` PK=`1`, `active_draft_exercises`, `active_draft_sets`) without FK links to master Plan/Exercise | Enforces the single-draft invariant at the SQLite level, keeps draft snapshots immune to master mutations, and avoids adding a JSON serialization dependency in M1. |
+| ENG-08 | 2026-11-24 | Canonical integer-milligram weights stored as `Long` (`weight_mg`) and canonical PR values as `Long` (`value_canonical`) | Prevents 32-bit integer overflow (e.g., high weights or `weightMg * reps` volume aggregates) and avoids floating-point conversion drift (PRD §5.5; TA §6). |
+| ENG-09 | 2026-11-24 | Single canonical `AppTheme` enum in `domain.model.UserPreferences` shared by DataStore and Compose theme | Eliminates duplicate theme enums between `core.ui.theme` and `domain.model` ahead of Milestone 7. |
+| ENG-10 | 2026-11-24 | Robolectric `4.14.1` (`@Config(sdk = [34])`) + `room-testing` + `coroutines-test` as `testImplementation`-only dependencies | Enables real SQLite Room integration tests and schema validation inside JVM `testDebugUnitTest` on JDK 17 with zero production APK impact, alongside `androidTest` `MigrationTestHelper` for on-device runs. |

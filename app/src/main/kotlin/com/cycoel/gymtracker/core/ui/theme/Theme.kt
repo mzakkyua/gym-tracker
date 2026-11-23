@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import com.cycoel.gymtracker.domain.model.AppTheme
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Material 3 Color Schemes — mapped from docs/design/TOKENS.md
@@ -106,12 +107,6 @@ val GymTrackerShapes = Shapes(
     medium = RoundedCornerShape(16.dp),
     large  = RoundedCornerShape(24.dp),
 )
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Theme enum — mirrors Settings options (PRD §5.17)
-// System Default | Light | Dark
-// ─────────────────────────────────────────────────────────────────────────────
-enum class AppTheme { SYSTEM, LIGHT, DARK }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GymTrackerTheme
