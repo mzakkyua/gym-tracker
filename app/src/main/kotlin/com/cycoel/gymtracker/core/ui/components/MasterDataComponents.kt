@@ -22,8 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -31,10 +29,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,7 +48,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -68,21 +67,60 @@ fun ExerciseType.displayLabel(): String = when (this) {
     ExerciseType.DURATION -> "Duration"
 }
 
+/**
+ * FilterChip styled to match the Figma design references & TOKENS.md:
+ * - Unselected: surface fill (#FFFFFF / #1A1D23) with 1dp outline border.
+ * - Selected: primaryContainer fill (#E3EAFF / #233266) with 1dp primary border and primary text.
+ */
+@Composable
+fun GymTrackerFilterChip(
+    selected: Boolean,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier,
+        shape = MaterialTheme.shapes.small, // 8dp from TOKENS.md
+        label = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            )
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            labelColor = MaterialTheme.colorScheme.onSurface,
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.primary,
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = enabled,
+            selected = selected,
+            borderColor = MaterialTheme.colorScheme.outline,
+            selectedBorderColor = MaterialTheme.colorScheme.primary,
+            borderWidth = 1.dp,
+            selectedBorderWidth = 1.dp,
+        ),
+    )
+}
+
 @Composable
 fun ExerciseTypeChip(
     type: ExerciseType,
     modifier: Modifier = Modifier,
 ) {
-    val extendedColors = LocalGymTrackerColors.current
-    val (containerColor, contentColor) = when (type) {
-        ExerciseType.WEIGHTED -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.primary
-        ExerciseType.BODYWEIGHT -> extendedColors.successContainer to extendedColors.success
-        ExerciseType.DURATION -> extendedColors.prContainer to extendedColors.prGold
-    }
+    // Matches docs/design/1 · Dashboard & Master Data.png (Screen 5):
+    // All ExerciseType badges use primaryContainer fill + primary text.
     CompactChip(
         text = type.displayLabel(),
-        containerColor = containerColor,
-        contentColor = contentColor,
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.primary,
         modifier = modifier,
     )
 }
@@ -150,9 +188,9 @@ fun EmptyStateCard(
     icon: ImageVector,
     title: String,
     description: String,
+    modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -331,11 +369,11 @@ fun ExerciseEditorDialog(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     ExerciseType.entries.forEach { type ->
-                        FilterChip(
+                        GymTrackerFilterChip(
                             selected = state.type == type,
                             onClick = { onTypeChange(type) },
                             enabled = !state.isSaving,
-                            label = { Text(type.displayLabel()) },
+                            label = type.displayLabel(),
                         )
                     }
                 }
@@ -532,60 +570,51 @@ fun DragReorderControls(
     itemLabel: String,
     reorderState: VerticalDragReorderState,
     onMove: (fromIndex: Int, toIndex: Int) -> Unit,
-    showStepButtons: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val latestIndex by rememberUpdatedState(index)
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
+    val latestTotal by rememberUpdatedState(totalCount)
+    val latestOnMove by rememberUpdatedState(onMove)
+
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .semantics {
+                contentDescription = "Drag to reorder $itemLabel"
+                val actions = mutableListOf<CustomAccessibilityAction>()
+                if (latestIndex > 0) {
+                    actions += CustomAccessibilityAction("Move $itemLabel up") {
+                        latestOnMove(latestIndex, latestIndex - 1)
+                        true
+                    }
+                }
+                if (latestIndex < latestTotal - 1) {
+                    actions += CustomAccessibilityAction("Move $itemLabel down") {
+                        latestOnMove(latestIndex, latestIndex + 1)
+                        true
+                    }
+                }
+                if (actions.isNotEmpty()) {
+                    customActions = actions
+                }
+            }
+            .pointerInput(reorderState) {
+                detectDragGestures(
+                    onDragStart = { reorderState.onDragStart(latestIndex) },
+                    onDragEnd = { reorderState.onDragEnd() },
+                    onDragCancel = { reorderState.onDragEnd() },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        reorderState.onDragDelta(dragAmount.y)
+                    },
+                )
+            },
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .semantics { contentDescription = "Drag to reorder $itemLabel" }
-                .pointerInput(reorderState) {
-                    detectDragGestures(
-                        onDragStart = { reorderState.onDragStart(latestIndex) },
-                        onDragEnd = { reorderState.onDragEnd() },
-                        onDragCancel = { reorderState.onDragEnd() },
-                        onDrag = { change, dragAmount ->
-                            change.consume()
-                            reorderState.onDragDelta(dragAmount.y)
-                        },
-                    )
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Default.DragHandle,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (showStepButtons && totalCount > 1) {
-            IconButton(
-                onClick = { onMove(index, index - 1) },
-                enabled = index > 0,
-                modifier = Modifier.size(32.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowUp,
-                    contentDescription = "Move $itemLabel up",
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            IconButton(
-                onClick = { onMove(index, index + 1) },
-                enabled = index < totalCount - 1,
-                modifier = Modifier.size(32.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = "Move $itemLabel down",
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
+        Icon(
+            imageVector = Icons.Default.DragHandle,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

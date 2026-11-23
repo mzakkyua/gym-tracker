@@ -30,18 +30,19 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -70,6 +71,7 @@ import com.cycoel.gymtracker.core.ui.components.DeletedBadgeChip
 import com.cycoel.gymtracker.core.ui.components.DragReorderControls
 import com.cycoel.gymtracker.core.ui.components.ExerciseEditorDialog
 import com.cycoel.gymtracker.core.ui.components.ExerciseTypeChip
+import com.cycoel.gymtracker.core.ui.components.GymTrackerFilterChip
 import com.cycoel.gymtracker.core.ui.components.displayLabel
 import com.cycoel.gymtracker.core.ui.components.rememberVerticalDragReorderState
 import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
@@ -215,6 +217,12 @@ fun PlanBuilderScreen(
                             supportingText = uiState.nameError?.let { { Text(it) } },
                             enabled = !uiState.isSaving,
                             shape = MaterialTheme.shapes.medium,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            ),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -276,6 +284,11 @@ fun PlanBuilderScreen(
                             OutlinedButton(
                                 onClick = viewModel::onOpenPicker,
                                 shape = MaterialTheme.shapes.large,
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    contentColor = MaterialTheme.colorScheme.primary,
+                                ),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp),
@@ -482,6 +495,12 @@ private fun ExercisePickerSheetContent(
             },
             singleLine = true,
             shape = MaterialTheme.shapes.large,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+            ),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 8.dp),
@@ -493,23 +512,23 @@ private fun ExercisePickerSheetContent(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilterChip(
+            GymTrackerFilterChip(
                 selected = !uiState.pickerFilter.hasActiveFilters,
                 onClick = onClearFilters,
-                label = { Text("All") },
+                label = "All",
             )
             ExerciseType.entries.forEach { type ->
-                FilterChip(
+                GymTrackerFilterChip(
                     selected = type in uiState.pickerFilter.selectedTypes,
                     onClick = { onToggleType(type) },
-                    label = { Text(type.displayLabel()) },
+                    label = type.displayLabel(),
                 )
             }
             uiState.categories.forEach { category ->
-                FilterChip(
+                GymTrackerFilterChip(
                     selected = category.id in uiState.pickerFilter.selectedCategoryIds,
                     onClick = { onToggleCategory(category.id) },
-                    label = { Text(category.name) },
+                    label = category.name,
                 )
             }
         }
@@ -520,6 +539,11 @@ private fun ExercisePickerSheetContent(
         OutlinedButton(
             onClick = onCreateNewExercise,
             shape = MaterialTheme.shapes.large,
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.primary,
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Icon(

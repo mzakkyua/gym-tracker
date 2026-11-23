@@ -35,6 +35,7 @@ class CategoriesViewModel @Inject constructor(
     private val pendingDeleteFlow = MutableStateFlow<Category?>(null)
     private val errorMessageFlow = MutableStateFlow<String?>(null)
     private val userMessageFlow = MutableStateFlow<String?>(null)
+    private val optimisticOrderFlow = MutableStateFlow<List<String>?>(null)
 
     private val sortModeFlow = preferencesRepository.preferences
         .map { it.categorySortMode }
@@ -56,8 +57,9 @@ class CategoriesViewModel @Inject constructor(
     val uiState: StateFlow<CategoriesUiState> = combine(
         categoriesFlow,
         exerciseRepository.observeActiveAndArchived(),
+        optimisticOrderFlow,
         overlayFlow,
-    ) { (sortMode, categories), exercises, overlay ->
+    ) { (sortMode, categories), exercises, optimisticOrder, overlay ->
         val countsByCategoryId = mutableMapOf<String, Int>()
         exercises.forEach { exercise ->
             exercise.categoryIds.forEach { categoryId ->
@@ -65,7 +67,14 @@ class CategoriesViewModel @Inject constructor(
             }
         }
 
-        val items = categories.map { category ->
+        val orderedCategories = if (sortMode == CategorySortMode.CUSTOM && optimisticOrder != null) {
+            val rank = optimisticOrder.withIndex().associate { (idx, id) -> id to idx }
+            categories.sortedBy { rank[it.id] ?: Int.MAX_VALUE }
+        } else {
+            categories
+        }
+
+        val items = orderedCategories.map { category ->
             CategoryListItemUi(
                 category = category,
                 exerciseCount = countsByCategoryId[category.id] ?: 0,
@@ -95,6 +104,7 @@ class CategoriesViewModel @Inject constructor(
     )
 
     fun onSortModeChange(sortMode: CategorySortMode) {
+        optimisticOrderFlow.value = null
         viewModelScope.launch {
             preferencesRepository.setCategorySortMode(sortMode)
         }
@@ -169,6 +179,9 @@ class CategoriesViewModel @Inject constructor(
             val moved = removeAt(fromIndex)
             add(toIndex, moved)
         }
+        // Apply optimistic order synchronously so touch drag-and-drop never bounces back
+        // before Room's async write emits the updated order.
+        optimisticOrderFlow.value = reorderedIds
 
         viewModelScope.launch {
             try {
@@ -177,6 +190,7 @@ class CategoriesViewModel @Inject constructor(
                 }
                 categoryRepository.updateCustomOrder(reorderedIds)
             } catch (e: Exception) {
+                optimisticOrderFlow.value = null
                 errorMessageFlow.value = e.message ?: "Failed to update category order."
             }
         }

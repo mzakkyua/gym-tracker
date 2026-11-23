@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,7 +49,6 @@ import com.cycoel.gymtracker.core.ui.components.CategoryBadgeChip
 import com.cycoel.gymtracker.core.ui.components.ConfirmDeleteDialog
 import com.cycoel.gymtracker.core.ui.components.DeletedBadgeChip
 import com.cycoel.gymtracker.core.ui.components.EmptyStateCard
-import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
 import com.cycoel.gymtracker.domain.model.EntityLifecycle
 import com.cycoel.gymtracker.domain.model.WorkoutPlan
 
@@ -147,7 +147,6 @@ private fun WorkoutPlanCard(
     onDelete: () -> Unit,
 ) {
     val isArchived = plan.lifecycle == EntityLifecycle.ARCHIVED
-    val extendedColors = LocalGymTrackerColors.current
     var menuExpanded by remember { mutableStateOf(false) }
 
     val deletedCount = plan.exercises.count { it.exercise?.lifecycle == EntityLifecycle.DELETED }
@@ -161,7 +160,7 @@ private fun WorkoutPlanCard(
             .clickable(onClick = onEdit),
         shape = MaterialTheme.shapes.medium, // 16dp
         colors = CardDefaults.cardColors(
-            containerColor = if (isArchived) extendedColors.surfaceAlt else MaterialTheme.colorScheme.surface,
+            containerColor = MaterialTheme.colorScheme.surface,
         ),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
@@ -280,6 +279,11 @@ private fun WorkoutPlanCard(
                 OutlinedButton(
                     onClick = onRestore,
                     shape = MaterialTheme.shapes.large, // 24dp
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(end = 8.dp),
@@ -290,6 +294,11 @@ private fun WorkoutPlanCard(
                 OutlinedButton(
                     onClick = onEdit,
                     shape = MaterialTheme.shapes.large,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(end = 8.dp),

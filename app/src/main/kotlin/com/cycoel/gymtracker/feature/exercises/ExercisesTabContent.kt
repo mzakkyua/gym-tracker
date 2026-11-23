@@ -34,13 +34,12 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,8 +56,8 @@ import com.cycoel.gymtracker.core.ui.components.ConfirmDeleteDialog
 import com.cycoel.gymtracker.core.ui.components.EmptyStateCard
 import com.cycoel.gymtracker.core.ui.components.ExerciseEditorDialog
 import com.cycoel.gymtracker.core.ui.components.ExerciseTypeChip
+import com.cycoel.gymtracker.core.ui.components.GymTrackerFilterChip
 import com.cycoel.gymtracker.core.ui.components.displayLabel
-import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
 import com.cycoel.gymtracker.domain.model.EntityLifecycle
 import com.cycoel.gymtracker.domain.model.Exercise
 import com.cycoel.gymtracker.domain.model.ExerciseType
@@ -91,7 +90,7 @@ fun ExercisesTabContent(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        // Search input
+        // Search input — white/surface pill matching Figma Screen 5
         OutlinedTextField(
             value = uiState.filter.query,
             onValueChange = onQueryChange,
@@ -106,6 +105,12 @@ fun ExercisesTabContent(
             },
             singleLine = true,
             shape = MaterialTheme.shapes.large,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+            ),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -121,29 +126,29 @@ fun ExercisesTabContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val allSelected = !uiState.filter.hasActiveFilters
-            FilterChip(
+            GymTrackerFilterChip(
                 selected = allSelected,
                 onClick = onClearFilters,
-                label = { Text("All") },
+                label = "All",
             )
             ExerciseType.entries.forEach { type ->
-                FilterChip(
+                GymTrackerFilterChip(
                     selected = type in uiState.filter.selectedTypes,
                     onClick = { onToggleTypeFilter(type) },
-                    label = { Text(type.displayLabel()) },
+                    label = type.displayLabel(),
                 )
             }
             uiState.categories.forEach { category ->
-                FilterChip(
+                GymTrackerFilterChip(
                     selected = category.id in uiState.filter.selectedCategoryIds,
                     onClick = { onToggleCategoryFilter(category.id) },
-                    label = { Text(category.name) },
+                    label = category.name,
                 )
             }
-            FilterChip(
+            GymTrackerFilterChip(
                 selected = uiState.filter.includeArchived,
                 onClick = onToggleIncludeArchived,
-                label = { Text("Show Archived") },
+                label = "Archived",
             )
         }
 
@@ -268,7 +273,6 @@ private fun ExerciseItemCard(
 ) {
     val exercise = item.exercise
     val isArchived = exercise.lifecycle == EntityLifecycle.ARCHIVED
-    val extendedColors = LocalGymTrackerColors.current
     var menuExpanded by remember { mutableStateOf(false) }
 
     Card(
@@ -277,7 +281,7 @@ private fun ExerciseItemCard(
             .clickable(onClick = onEdit),
         shape = MaterialTheme.shapes.medium, // 16dp
         colors = CardDefaults.cardColors(
-            containerColor = if (isArchived) extendedColors.surfaceAlt else MaterialTheme.colorScheme.surface,
+            containerColor = MaterialTheme.colorScheme.surface,
         ),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
@@ -303,6 +307,9 @@ private fun ExerciseItemCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                if (isArchived && !compact) {
+                    ArchivedBadgeChip(modifier = Modifier.padding(end = 4.dp))
+                }
                 Box {
                     IconButton(
                         onClick = { menuExpanded = true },
@@ -365,21 +372,11 @@ private fun ExerciseItemCard(
                 modifier = Modifier.padding(end = 8.dp),
             ) {
                 ExerciseTypeChip(type = exercise.type)
-                if (isArchived) {
+                if (isArchived && compact) {
                     ArchivedBadgeChip()
                 }
                 item.categories.forEach { category ->
                     CategoryBadgeChip(name = category.name)
-                }
-            }
-
-            if (isArchived && !compact) {
-                Spacer(modifier = Modifier.height(6.dp))
-                TextButton(
-                    onClick = onRestore,
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                ) {
-                    Text("Restore Exercise")
                 }
             }
         }

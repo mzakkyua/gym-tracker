@@ -1,12 +1,17 @@
 package com.cycoel.gymtracker.app.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -79,30 +84,46 @@ private fun GymTrackerBottomBar(
     isWorkoutActive: Boolean,
     onNavigate: (TopLevelDestination) -> Unit,
 ) {
-    NavigationBar {
-        TopLevelDestination.entries.forEach { destination ->
-            val selected = currentDestination?.hierarchy?.any {
-                it.route == destination.route
-            } == true
+    Column {
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = MaterialTheme.colorScheme.outline,
+        )
+        NavigationBar(
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+        ) {
+            TopLevelDestination.entries.forEach { destination ->
+                val selected = currentDestination?.hierarchy?.any {
+                    it.route == destination.route
+                } == true
 
-            NavigationBarItem(
-                selected = selected,
-                onClick  = {
-                    // PRD §4.1: Lock navigation when workout is active.
-                    // Milestone 3: show Pause confirmation dialog instead of blocking silently.
-                    if (!isWorkoutActive || selected) {
-                        onNavigate(destination)
-                    }
-                },
-                icon = {
-                    Icon(
-                        imageVector    = if (selected) destination.selectedIcon else destination.unselectedIcon,
-                        contentDescription = stringResource(destination.labelResId),
-                    )
-                },
-                label = { Text(stringResource(destination.labelResId)) },
-                enabled = !isWorkoutActive || selected,
-            )
+                NavigationBarItem(
+                    selected = selected,
+                    onClick  = {
+                        // PRD §4.1: Lock navigation when workout is active.
+                        // Milestone 3: show Pause confirmation dialog instead of blocking silently.
+                        if (!isWorkoutActive || selected) {
+                            onNavigate(destination)
+                        }
+                    },
+                    icon = {
+                        Icon(
+                            imageVector    = if (selected) destination.selectedIcon else destination.unselectedIcon,
+                            contentDescription = stringResource(destination.labelResId),
+                        )
+                    },
+                    label = { Text(stringResource(destination.labelResId)) },
+                    enabled = !isWorkoutActive || selected,
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                )
+            }
         }
     }
 }

@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +41,7 @@ import com.cycoel.gymtracker.core.ui.components.CategoryNameDialog
 import com.cycoel.gymtracker.core.ui.components.ConfirmDeleteDialog
 import com.cycoel.gymtracker.core.ui.components.DragReorderControls
 import com.cycoel.gymtracker.core.ui.components.EmptyStateCard
+import com.cycoel.gymtracker.core.ui.components.GymTrackerFilterChip
 import com.cycoel.gymtracker.core.ui.components.rememberVerticalDragReorderState
 import com.cycoel.gymtracker.domain.model.Category
 import com.cycoel.gymtracker.domain.model.CategorySortMode
@@ -74,15 +74,15 @@ fun CategoriesTabContent(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilterChip(
+            GymTrackerFilterChip(
                 selected = uiState.sortMode == CategorySortMode.ALPHABETICAL,
                 onClick = { onSortModeChange(CategorySortMode.ALPHABETICAL) },
-                label = { Text("A–Z") },
+                label = "A–Z",
             )
-            FilterChip(
+            GymTrackerFilterChip(
                 selected = uiState.sortMode == CategorySortMode.CUSTOM,
                 onClick = { onSortModeChange(CategorySortMode.CUSTOM) },
-                label = { Text("Custom Order") },
+                label = "Custom Order",
             )
             if (uiState.sortMode == CategorySortMode.CUSTOM && uiState.items.size > 1) {
                 Spacer(modifier = Modifier.weight(1f))
