@@ -133,6 +133,7 @@ class HistoryAndCalendarViewModelsTest {
         override suspend fun setTheme(theme: AppTheme) { state.value = state.value.copy(theme = theme) }
         override suspend fun setWeightUnit(weightUnit: WeightUnit) { state.value = state.value.copy(weightUnit = weightUnit) }
         override suspend fun setDefaultRestDurationSeconds(seconds: Int) = Unit
+        override suspend fun setAutoStartRestTimer(enabled: Boolean) = Unit
         override suspend fun setRestTimerAudioEnabled(enabled: Boolean) = Unit
         override suspend fun setRestTimerVisualEnabled(enabled: Boolean) = Unit
         override suspend fun setRestTimerVibrationEnabled(enabled: Boolean) = Unit

@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.components.CompactChip
 import com.cycoel.gymtracker.core.ui.components.GymTrackerFilterChip
 import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
@@ -123,9 +124,15 @@ fun DashboardScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     items(DashboardPeriod.entries, key = { it.name }) { period ->
+                        val periodLabel = when (period) {
+                            DashboardPeriod.ALL_TIME -> "All-Time"
+                            DashboardPeriod.THIS_WEEK -> tr("Minggu ini", "This Week")
+                            DashboardPeriod.THIS_MONTH -> tr("Bulan ini", "This Month")
+                            DashboardPeriod.THIS_YEAR -> tr("Tahun ini", "This Year")
+                        }
                         GymTrackerFilterChip(
                             selected = uiState.selectedPeriod == period,
-                            label = period.displayLabel(),
+                            label = periodLabel,
                             onClick = { viewModel.onSelectPeriod(period) },
                         )
                     }
@@ -140,15 +147,15 @@ fun DashboardScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         DashboardKpiCard(
-                            label = "Workouts",
+                            label = tr("Workout", "Workouts"),
                             value = uiState.workoutCount.toString(),
-                            footnote = "${uiState.frequencyLabel} · avg ${uiState.avgDurationFormatted}",
+                            footnote = "${uiState.frequencyLabel} · ${tr("rata-rata", "avg")} ${uiState.avgDurationFormatted}",
                             modifier = Modifier.weight(1f),
                         )
                         DashboardKpiCard(
-                            label = "Total Sets",
+                            label = tr("Total Set", "Total Sets"),
                             value = uiState.totalSets.toString(),
-                            footnote = "Valid completed sets",
+                            footnote = tr("Set valid selesai", "Valid completed sets"),
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -159,13 +166,13 @@ fun DashboardScreen(
                         DashboardKpiCard(
                             label = "Total Reps",
                             value = uiState.totalRepsFormatted,
-                            footnote = "Across all rep sets",
+                            footnote = tr("Semua set repetisi", "Across all rep sets"),
                             modifier = Modifier.weight(1f),
                         )
                         DashboardKpiCard(
                             label = "Volume",
                             value = uiState.totalVolumeFormatted,
-                            footnote = "Weighted & added load",
+                            footnote = tr("Beban & beban tambahan", "Weighted & added load"),
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -212,14 +219,17 @@ private fun StartResumeHeroCard(
         ) {
             if (sessionState.hasDraft) {
                 Text(
-                    text = "Workout in progress",
+                    text = tr("Latihan sedang berlangsung", "Workout in progress"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimary,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "${sessionState.draftPlanName} · ${sessionState.draftCompletedExerciseCount} of ${sessionState.draftTotalExerciseCount} exercises · draft saved",
+                    text = tr(
+                        "${sessionState.draftPlanName} · ${sessionState.draftCompletedExerciseCount} dari ${sessionState.draftTotalExerciseCount} exercise · draft tersimpan",
+                        "${sessionState.draftPlanName} · ${sessionState.draftCompletedExerciseCount} of ${sessionState.draftTotalExerciseCount} exercises · draft saved",
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f),
                 )
@@ -233,20 +243,20 @@ private fun StartResumeHeroCard(
                     ),
                 ) {
                     Text(
-                        text = "Resume Workout",
+                        text = tr("Lanjutkan Latihan", "Resume Workout"),
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
             } else {
                 Text(
-                    text = "Ready to train today?",
+                    text = tr("Siap latihan hari ini?", "Ready to train today?"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimary,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Choose a Workout Plan to start your session.",
+                    text = tr("Pilih Workout Plan untuk memulai sesi.", "Choose a Workout Plan to start your session."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f),
                 )
@@ -340,12 +350,12 @@ private fun ActivityCalendarPreviewCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Activity Calendar",
+                    text = tr("Kalender Aktivitas", "Activity Calendar"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "View calendar",
+                    text = tr("Lihat kalender", "View calendar"),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
@@ -434,13 +444,13 @@ private fun RecentWorkoutCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Recent Workout",
+                    text = tr("Latihan Terakhir", "Recent Workout"),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (recent != null && recent.prCount > 0) {
                     CompactChip(
-                        text = if (recent.prCount == 1) "1 new PR" else "${recent.prCount} new PR",
+                        text = tr("${recent.prCount} PR baru", if (recent.prCount == 1) "1 new PR" else "${recent.prCount} new PR"),
                         containerColor = extendedColors.prContainer,
                         contentColor = extendedColors.prGold,
                     )
@@ -451,13 +461,16 @@ private fun RecentWorkoutCard(
 
             if (recent == null) {
                 Text(
-                    text = "No workouts recorded yet",
+                    text = tr("Belum ada latihan tercatat", "No workouts recorded yet"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Start a workout plan above to see your recent training summary here.",
+                    text = tr(
+                        "Mulai Workout Plan di atas untuk melihat ringkasan latihan terakhir Anda di sini.",
+                        "Start a workout plan above to see your recent training summary here.",
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

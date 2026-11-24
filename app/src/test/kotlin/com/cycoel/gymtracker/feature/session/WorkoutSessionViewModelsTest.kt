@@ -131,6 +131,9 @@ class WorkoutSessionViewModelsTest {
         override suspend fun setDefaultRestDurationSeconds(seconds: Int) {
             state.value = state.value.copy(defaultRestDurationSeconds = seconds)
         }
+        override suspend fun setAutoStartRestTimer(enabled: Boolean) {
+            state.value = state.value.copy(autoStartRestTimer = enabled)
+        }
         override suspend fun setRestTimerAudioEnabled(enabled: Boolean) {}
         override suspend fun setRestTimerVisualEnabled(enabled: Boolean) {}
         override suspend fun setRestTimerVibrationEnabled(enabled: Boolean) {}

@@ -21,7 +21,11 @@ import com.cycoel.gymtracker.feature.plans.PlanBuilderViewModel
 import com.cycoel.gymtracker.feature.session.ActiveWorkoutScreen
 import com.cycoel.gymtracker.feature.session.AppSessionUiState
 import com.cycoel.gymtracker.feature.session.WorkoutSummaryScreen
+import com.cycoel.gymtracker.feature.settings.AboutScreen
+import com.cycoel.gymtracker.feature.settings.GeneralSettingsScreen
+import com.cycoel.gymtracker.feature.settings.RestTimerSettingsScreen
 import com.cycoel.gymtracker.feature.settings.SettingsOverviewScreen
+import com.cycoel.gymtracker.feature.settings.WorkoutSettingsScreen
 import com.cycoel.gymtracker.feature.workout.WorkoutScreen
 
 object GymTrackerRoutes {
@@ -33,6 +37,10 @@ object GymTrackerRoutes {
     const val HISTORY_EDIT_PATTERN = "history_edit/{${WorkoutDetailViewModel.ARG_SESSION_ID}}"
     const val CALENDAR = "calendar"
     const val SETTINGS = "settings"
+    const val SETTINGS_GENERAL = "settings_general"
+    const val SETTINGS_WORKOUT = "settings_workout"
+    const val SETTINGS_REST_TIMER = "settings_rest_timer"
+    const val SETTINGS_ABOUT = "settings_about"
     const val DATA_MANAGEMENT = "data_management"
 
     fun planBuilderEdit(planId: String): String = "plan_builder/$planId"
@@ -222,11 +230,51 @@ fun GymTrackerNavGraph(
         composable(route = GymTrackerRoutes.SETTINGS) {
             SettingsOverviewScreen(
                 onNavigateBack = { navController.popBackStack() },
+                onOpenGeneral = {
+                    navController.navigate(GymTrackerRoutes.SETTINGS_GENERAL) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenWorkout = {
+                    navController.navigate(GymTrackerRoutes.SETTINGS_WORKOUT) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenRestTimer = {
+                    navController.navigate(GymTrackerRoutes.SETTINGS_REST_TIMER) {
+                        launchSingleTop = true
+                    }
+                },
                 onOpenDataManagement = {
                     navController.navigate(GymTrackerRoutes.DATA_MANAGEMENT) {
                         launchSingleTop = true
                     }
                 },
+                onOpenAbout = {
+                    navController.navigate(GymTrackerRoutes.SETTINGS_ABOUT) {
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        composable(route = GymTrackerRoutes.SETTINGS_GENERAL) {
+            GeneralSettingsScreen(
+                onNavigateBack = { navController.popBackStack() },
+            )
+        }
+        composable(route = GymTrackerRoutes.SETTINGS_WORKOUT) {
+            WorkoutSettingsScreen(
+                onNavigateBack = { navController.popBackStack() },
+            )
+        }
+        composable(route = GymTrackerRoutes.SETTINGS_REST_TIMER) {
+            RestTimerSettingsScreen(
+                onNavigateBack = { navController.popBackStack() },
+            )
+        }
+        composable(route = GymTrackerRoutes.SETTINGS_ABOUT) {
+            AboutScreen(
+                onNavigateBack = { navController.popBackStack() },
             )
         }
         composable(route = GymTrackerRoutes.DATA_MANAGEMENT) {

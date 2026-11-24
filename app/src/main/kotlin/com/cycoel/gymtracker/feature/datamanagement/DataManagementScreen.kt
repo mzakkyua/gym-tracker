@@ -72,6 +72,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cycoel.gymtracker.core.i18n.LocalAppLocale
+import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.components.CompactChip
 import com.cycoel.gymtracker.core.ui.components.GymTrackerFilterChip
 import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
@@ -228,12 +230,16 @@ fun DataManagementScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "Automatic Backup",
+                                    text = tr("Backup Otomatis", "Automatic Backup"),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                 )
                                 CompactChip(
-                                    text = if (uiState.retryPending) "Retry pending" else "Active",
+                                    text = if (uiState.retryPending) {
+                                        tr("Menunggu coba ulang", "Retry pending")
+                                    } else {
+                                        tr("Aktif", "Active")
+                                    },
                                     containerColor = if (uiState.retryPending) {
                                         extendedColors.prContainer
                                     } else {
@@ -253,14 +259,17 @@ fun DataManagementScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                text = "${uiState.storedAutoBackupCount} of ${uiState.maxAutoBackupCount} backups stored on device",
+                                text = tr(
+                                    "${uiState.storedAutoBackupCount} dari ${uiState.maxAutoBackupCount} backup tersimpan di perangkat",
+                                    "${uiState.storedAutoBackupCount} of ${uiState.maxAutoBackupCount} backups stored on device",
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
 
                             if (uiState.lastFailureMessage != null) {
                                 Text(
-                                    text = "Last failure: ${uiState.lastFailureMessage}",
+                                    text = "${tr("Gagal terakhir:", "Last failure:")} ${uiState.lastFailureMessage}",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.error,
                                 )
@@ -288,7 +297,10 @@ fun DataManagementScreen(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "Backups are not encrypted. Files can be read if accessed by others.",
+                                        text = tr(
+                                            "Backup tidak dienkripsi. File dapat dibaca jika diakses pihak lain.",
+                                            "Backups are not encrypted. Files can be read if accessed by others.",
+                                        ),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
@@ -301,7 +313,7 @@ fun DataManagementScreen(
                                 shape = MaterialTheme.shapes.large,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Text("Back Up Now")
+                                Text(tr("Backup Sekarang", "Back Up Now"))
                             }
                         }
                     }
@@ -318,7 +330,10 @@ fun DataManagementScreen(
                         Column(modifier = Modifier.fillMaxWidth()) {
                             DataActionRow(
                                 title = "Manual Backup",
-                                subtitle = "Save .gymbackup file to Documents/Downloads",
+                                subtitle = tr(
+                                    "Simpan file .gymbackup ke Documents/Downloads",
+                                    "Save .gymbackup file to Documents/Downloads",
+                                ),
                                 titleColor = MaterialTheme.colorScheme.onSurface,
                                 enabled = !uiState.isBusy,
                                 onClick = viewModel::onRequestManualBackup,
@@ -326,7 +341,10 @@ fun DataManagementScreen(
                             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                             DataActionRow(
                                 title = "Restore",
-                                subtitle = "Select .gymbackup file · Replace All",
+                                subtitle = tr(
+                                    "Pilih file .gymbackup · Replace All",
+                                    "Select .gymbackup file · Replace All",
+                                ),
                                 titleColor = MaterialTheme.colorScheme.onSurface,
                                 enabled = !uiState.isBusy,
                                 onClick = viewModel::onRequestRestore,
@@ -334,7 +352,10 @@ fun DataManagementScreen(
                             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                             DataActionRow(
                                 title = "Export Data",
-                                subtitle = "CSV (ZIP) or Excel (.xlsx) · Full / Selective",
+                                subtitle = tr(
+                                    "CSV (ZIP) atau Excel (.xlsx) · Full / Selective",
+                                    "CSV (ZIP) or Excel (.xlsx) · Full / Selective",
+                                ),
                                 titleColor = MaterialTheme.colorScheme.onSurface,
                                 enabled = !uiState.isBusy,
                                 onClick = viewModel::onOpenExportDialog,
@@ -342,7 +363,10 @@ fun DataManagementScreen(
                             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                             DataActionRow(
                                 title = "Reset All Data",
-                                subtitle = "Delete all data, keep settings",
+                                subtitle = tr(
+                                    "Hapus semua data, pertahankan settings",
+                                    "Delete all data, keep settings",
+                                ),
                                 titleColor = MaterialTheme.colorScheme.error,
                                 enabled = !uiState.isBusy,
                                 onClick = viewModel::onRequestResetAllData,
@@ -359,7 +383,10 @@ fun DataManagementScreen(
                             color = MaterialTheme.colorScheme.primaryContainer,
                         ) {
                             Text(
-                                text = "${uiState.retainedSafetyBackupCount} Safety Backup file(s) retained on device from a previously interrupted restore.",
+                                text = tr(
+                                    "${uiState.retainedSafetyBackupCount} file Safety Backup tersimpan di perangkat dari proses restore yang sebelumnya gagal.",
+                                    "${uiState.retainedSafetyBackupCount} Safety Backup file(s) retained on device from a previously interrupted restore.",
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.padding(12.dp),
@@ -371,7 +398,10 @@ fun DataManagementScreen(
                 // 3. Footer Scope Explanation (Figma Screen 4)
                 item(key = "footer_disclaimer") {
                     Text(
-                        text = "Active Draft and App Settings are excluded from backups. Automatic backups are created after each saved workout and on first app open each day.",
+                        text = tr(
+                            "Draft dan Settings tidak ikut backup. Backup otomatis dibuat setelah workout disimpan dan saat app pertama dibuka tiap hari.",
+                            "Active Draft and App Settings are excluded from backups. Automatic backups are created after each saved workout and on first app open each day.",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 4.dp),
@@ -442,14 +472,17 @@ fun DataManagementScreen(
                 onDismissRequest = viewModel::onDismissResetDialog,
                 title = {
                     Text(
-                        text = "Delete all data?",
+                        text = tr("Hapus semua data?", "Delete all data?"),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
                 },
                 text = {
                     Text(
-                        text = "Step 1 of 2. This permanently deletes Workout History, Workout Plans, Exercises, Categories, Personal Records, any Active Workout Draft, and all internal automatic backups.\n\nApp Settings and external manual backup files are preserved.",
+                        text = tr(
+                            "Tahap 1 dari 2. Ini menghapus permanen Workout History, Plan, Exercise, Category, Personal Records, draft aktif, dan seluruh backup otomatis internal.\n\nApp Settings dan file manual backup di luar aplikasi dipertahankan.",
+                            "Step 1 of 2. This permanently deletes Workout History, Workout Plans, Exercises, Categories, Personal Records, any Active Workout Draft, and all internal automatic backups.\n\nApp Settings and external manual backup files are preserved.",
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -463,7 +496,7 @@ fun DataManagementScreen(
                         ),
                         shape = MaterialTheme.shapes.large,
                     ) {
-                        Text("Continue")
+                        Text(tr("Lanjut", "Continue"))
                     }
                 },
                 dismissButton = {
@@ -471,7 +504,7 @@ fun DataManagementScreen(
                         onClick = viewModel::onDismissResetDialog,
                         shape = MaterialTheme.shapes.large,
                     ) {
-                        Text("Cancel")
+                        Text(tr("Batal", "Cancel"))
                     }
                 },
             )
@@ -481,7 +514,7 @@ fun DataManagementScreen(
                 onDismissRequest = viewModel::onDismissResetDialog,
                 title = {
                     Text(
-                        text = "Delete all data?",
+                        text = tr("Hapus semua data?", "Delete all data?"),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
@@ -489,14 +522,17 @@ fun DataManagementScreen(
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
-                            text = "Step 2 of 2. This deletes History, Plans, Exercises, Categories, PRs, active draft, and all automatic backups. Settings are preserved. External manual backup files are not deleted.",
+                            text = tr(
+                                "Tahap 2 dari 2. Ini menghapus History, Plan, Exercise, Category, PR, draft aktif, dan semua backup otomatis. Settings dipertahankan. File backup manual di luar app tidak ikut terhapus.",
+                                "Step 2 of 2. This deletes History, Plans, Exercises, Categories, PRs, active draft, and all automatic backups. Settings are preserved. External manual backup files are not deleted.",
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         OutlinedTextField(
                             value = uiState.resetConfirmationInput,
                             onValueChange = viewModel::onResetConfirmationInputChange,
-                            label = { Text("Type RESET to confirm") },
+                            label = { Text(tr("Ketik RESET untuk mengonfirmasi", "Type RESET to confirm")) },
                             placeholder = { Text("RESET") },
                             singleLine = true,
                             isError = uiState.resetConfirmationInput.isNotEmpty() && !uiState.isResetPhraseValid,
@@ -518,7 +554,7 @@ fun DataManagementScreen(
                         ),
                         shape = MaterialTheme.shapes.large,
                     ) {
-                        Text("Delete All")
+                        Text(tr("Hapus Semua", "Delete All"))
                     }
                 },
                 dismissButton = {
@@ -526,7 +562,7 @@ fun DataManagementScreen(
                         onClick = viewModel::onDismissResetDialog,
                         shape = MaterialTheme.shapes.large,
                     ) {
-                        Text("Cancel")
+                        Text(tr("Batal", "Cancel"))
                     }
                 },
             )
@@ -578,16 +614,17 @@ private fun RestorePreviewDialog(
     onDismiss: () -> Unit,
 ) {
     val extendedColors = LocalGymTrackerColors.current
-    val createdText = remember(preview.createdAtEpochMs) {
+    val locale = LocalAppLocale.current
+    val createdText = remember(preview.createdAtEpochMs, locale) {
         val zdt = Instant.ofEpochMilli(preview.createdAtEpochMs).atZone(ZoneId.systemDefault())
-        DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ENGLISH).format(zdt)
+        DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", locale).format(zdt)
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Restore this backup?",
+                text = tr("Restore backup ini?", "Restore this backup?"),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
@@ -600,14 +637,17 @@ private fun RestorePreviewDialog(
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 )
 
-                MetadataLine(label = "Created", value = createdText)
+                MetadataLine(label = tr("Dibuat", "Created"), value = createdText)
                 MetadataLine(
-                    label = "Version",
+                    label = tr("Versi", "Version"),
                     value = "App ${preview.appVersionName} · format v${preview.backupFormatVersion} · schema ${preview.roomSchemaVersion}",
                 )
                 MetadataLine(
-                    label = "Contents",
-                    value = "${preview.sessionCount} sessions · ${preview.planCount} plans · ${preview.exerciseCount} exercises · ${preview.categoryCount} categories",
+                    label = tr("Isi", "Contents"),
+                    value = tr(
+                        "${preview.sessionCount} sesi · ${preview.planCount} plan · ${preview.exerciseCount} exercise · ${preview.categoryCount} category",
+                        "${preview.sessionCount} sessions · ${preview.planCount} plans · ${preview.exerciseCount} exercises · ${preview.categoryCount} categories",
+                    ),
                 )
 
                 Column {
@@ -617,7 +657,7 @@ private fun RestorePreviewDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = if (preview.checksumValid) "Valid" else "Invalid",
+                        text = if (preview.checksumValid) "Valid" else tr("Tidak valid", "Invalid"),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         color = if (preview.checksumValid) extendedColors.success else MaterialTheme.colorScheme.error,
@@ -625,7 +665,10 @@ private fun RestorePreviewDialog(
                 }
 
                 Text(
-                    text = "Replace All: current permanent data will be replaced completely. A Safety Backup is created automatically and used for rollback if restore fails. Active Draft and App Settings remain unchanged.",
+                    text = tr(
+                        "Replace All: data saat ini diganti seluruhnya. Safety Backup dibuat otomatis dan dipakai untuk rollback jika gagal. Draft dan Settings tidak berubah.",
+                        "Replace All: current permanent data will be replaced completely. A Safety Backup is created automatically and used for rollback if restore fails. Active Draft and App Settings remain unchanged.",
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -644,7 +687,7 @@ private fun RestorePreviewDialog(
                 onClick = onDismiss,
                 shape = MaterialTheme.shapes.large,
             ) {
-                Text("Cancel")
+                Text(tr("Batal", "Cancel"))
             }
         },
     )
@@ -719,7 +762,7 @@ private fun ExportConfigDialog(
                 }
 
                 Text(
-                    text = "Export Scope (select one)",
+                    text = tr("Cakupan Export (pilih satu)", "Export Scope (select one)"),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -734,7 +777,7 @@ private fun ExportConfigDialog(
                     )
                     GymTrackerFilterChip(
                         selected = state.scope == ExportScopeOption.DATE_RANGE,
-                        label = "Date Range",
+                        label = tr("Rentang Tanggal", "Date Range"),
                         onClick = { onSelectScope(ExportScopeOption.DATE_RANGE) },
                     )
                     GymTrackerFilterChip(
@@ -752,7 +795,10 @@ private fun ExportConfigDialog(
                 when (state.scope) {
                     ExportScopeOption.FULL -> {
                         Text(
-                            text = "Exports all 6 datasets (Workout History, Workout Plans, Exercises, Categories, Set Details, Personal Records), including archived items and referenced tombstones.",
+                            text = tr(
+                                "Mengekspor 6 dataset (Workout History, Workout Plans, Exercises, Categories, Set Details, Personal Records), termasuk item arsip dan tombstone yang direferensikan.",
+                                "Exports all 6 datasets (Workout History, Workout Plans, Exercises, Categories, Set Details, Personal Records), including archived items and referenced tombstones.",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -840,7 +886,7 @@ private fun ExportConfigDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(tr("Batal", "Cancel"))
             }
         },
     )

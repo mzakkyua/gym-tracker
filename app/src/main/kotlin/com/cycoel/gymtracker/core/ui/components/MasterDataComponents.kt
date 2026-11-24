@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
 import com.cycoel.gymtracker.domain.model.Category
 import com.cycoel.gymtracker.domain.model.ExerciseType
@@ -143,7 +144,7 @@ fun CategoryBadgeChip(
 fun ArchivedBadgeChip(modifier: Modifier = Modifier) {
     val extendedColors = LocalGymTrackerColors.current
     CompactChip(
-        text = "Archived",
+        text = tr("Arsip", "Archived"),
         containerColor = extendedColors.surfaceAlt,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier,
@@ -153,7 +154,7 @@ fun ArchivedBadgeChip(modifier: Modifier = Modifier) {
 @Composable
 fun DeletedBadgeChip(modifier: Modifier = Modifier) {
     CompactChip(
-        text = "Deleted",
+        text = tr("Dihapus", "Deleted"),
         containerColor = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.error,
         modifier = modifier,

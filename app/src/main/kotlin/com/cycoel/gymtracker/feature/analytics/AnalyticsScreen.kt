@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.components.AnalyticsBarChartCard
 import com.cycoel.gymtracker.core.ui.components.CompactChip
 import com.cycoel.gymtracker.core.ui.components.EmptyStateCard
@@ -123,13 +124,13 @@ fun AnalyticsScreen(
                                     text = {
                                         Text(
                                             text = when (preset) {
-                                                AnalyticsDateRangePreset.D7 -> "Last 7 days"
-                                                AnalyticsDateRangePreset.D30 -> "Last 30 days"
-                                                AnalyticsDateRangePreset.M3 -> "Last 3 months"
-                                                AnalyticsDateRangePreset.M6 -> "Last 6 months"
-                                                AnalyticsDateRangePreset.Y1 -> "Last 1 year"
-                                                AnalyticsDateRangePreset.ALL_TIME -> "All Time"
-                                                AnalyticsDateRangePreset.CUSTOM -> "Custom Date Range..."
+                                                AnalyticsDateRangePreset.D7 -> tr("7 hari terakhir", "Last 7 days")
+                                                AnalyticsDateRangePreset.D30 -> tr("30 hari terakhir", "Last 30 days")
+                                                AnalyticsDateRangePreset.M3 -> tr("3 bulan terakhir", "Last 3 months")
+                                                AnalyticsDateRangePreset.M6 -> tr("6 bulan terakhir", "Last 6 months")
+                                                AnalyticsDateRangePreset.Y1 -> tr("1 tahun terakhir", "Last 1 year")
+                                                AnalyticsDateRangePreset.ALL_TIME -> tr("Semua Waktu", "All Time")
+                                                AnalyticsDateRangePreset.CUSTOM -> tr("Rentang Tanggal Kustom...", "Custom Date Range...")
                                             },
                                         )
                                     },
@@ -209,8 +210,11 @@ fun AnalyticsScreen(
                     ) {
                         EmptyStateCard(
                             icon = Icons.Default.Analytics,
-                            title = "No analytics yet",
-                            description = "Complete and save at least one workout to unlock statistics, progress charts, volume trends, and Personal Records.",
+                            title = tr("Belum ada analitik", "No analytics yet"),
+                            description = tr(
+                                "Selesaikan dan simpan minimal satu latihan untuk membuka statistik, grafik progres, tren volume, dan Personal Records.",
+                                "Complete and save at least one workout to unlock statistics, progress charts, volume trends, and Personal Records.",
+                            ),
                         )
                     }
                 }

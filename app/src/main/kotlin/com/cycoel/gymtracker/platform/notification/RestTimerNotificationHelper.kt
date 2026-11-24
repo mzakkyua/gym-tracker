@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.cycoel.gymtracker.MainActivity
 import com.cycoel.gymtracker.R
+import com.cycoel.gymtracker.core.i18n.AppLocaleManager
 import com.cycoel.gymtracker.domain.model.UserPreferences
 
 /**
@@ -121,10 +122,11 @@ object RestTimerNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+        val localized = AppLocaleManager.localizedContext(context, preferences.language)
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Rest timer finished")
-            .setContentText("Ready for your next set in $planName.")
+            .setContentTitle(localized.getString(R.string.rest_timer_finished_title))
+            .setContentText(localized.getString(R.string.rest_timer_finished_body, planName))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)

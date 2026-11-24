@@ -450,6 +450,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                     setId = setId,
                     defaultRestDurationSeconds = prefs.defaultRestDurationSeconds,
                     nowEpochMs = now,
+                    autoStartRestTimer = prefs.autoStartRestTimer,
                 )
             ) {
                 is EngineResult.Error -> setError(res.message)

@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Gym Tracker</string>
+
+    <!-- Bottom Navigation labels -->
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_workout">Workout</string>
+    <string name="nav_history">History</string>
+    <string name="nav_analytics">Analytics</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Common -->
+    <string name="action_back">Kembali</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_save">Simpan</string>
+    <string name="action_continue">Lanjut</string>
+    <string name="action_done">Selesai</string>
+    <string name="action_apply">Terapkan</string>
+    <string name="action_ok">OK</string>
+
+    <!-- Onboarding Setup Wizard (PRD §5.17, Figma Screen 1) -->
+    <string name="onboarding_skip">Lewati setup</string>
+    <string name="onboarding_next">Lanjut</string>
+    <string name="onboarding_finish">Mulai Latihan</string>
+    <string name="onboarding_welcome_title">Selamat datang di Gym Tracker</string>
+    <string name="onboarding_welcome_subtitle">Catat latihan, workout plan, set, rest timer, dan progres Anda sepenuhnya offline di perangkat.</string>
+    <string name="onboarding_welcome_point_offline">100% lokal &amp; offline — tanpa akun, cloud sync, atau iklan.</string>
+    <string name="onboarding_welcome_point_personal">Kelola daftar Exercise, Category, dan Workout Plan pribadi Anda sendiri.</string>
+    <string name="onboarding_welcome_point_backup">Backup otomatis lokal plus manual backup, restore aman, dan export CSV/Excel.</string>
+    <string name="onboarding_language_title">Pilih bahasa</string>
+    <string name="onboarding_language_subtitle">Anda bisa mengubahnya kapan saja di Settings. Nama exercise, plan, dan catatan tidak diterjemahkan.</string>
+    <string name="onboarding_theme_title">Pilih tema</string>
+    <string name="onboarding_theme_subtitle">Atur tampilan Gym Tracker sesuai kenyamanan Anda. Perubahan langsung berlaku.</string>
+    <string name="onboarding_unit_title">Pilih satuan berat</string>
+    <string name="onboarding_unit_subtitle">Berat disimpan dengan presisi tinggi sehingga mengganti satuan tidak mengubah histori Anda.</string>
+    <string name="onboarding_workout_title">Preferensi latihan</string>
+    <string name="onboarding_workout_subtitle">Pilih durasi default rest timer dan perilaku saat menyelesaikan set. Dapat diubah kapan saja di Settings.</string>
+    <string name="onboarding_finish_title">Siap digunakan!</string>
+    <string name="onboarding_finish_subtitle">Tinjau pengaturan awal Anda di bawah. Semua preferensi dapat diubah lagi melalui Settings.</string>
+
+    <!-- Settings Overview (PRD §5.17, Figma Screen 2) -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_general_title">General</string>
+    <string name="settings_workout_title">Workout</string>
+    <string name="settings_rest_timer_title">Rest Timer</string>
+    <string name="settings_data_management_title">Data Management</string>
+    <string name="settings_about_title">About</string>
+    <string name="settings_privacy_footer">Semua data tersimpan lokal di perangkat. Tidak ada akun, cloud sync, atau analytics.</string>
+
+    <!-- General Settings -->
+    <string name="settings_theme_label">Tema</string>
+    <string name="settings_theme_system">Ikuti Sistem</string>
+    <string name="settings_theme_light">Terang (Light)</string>
+    <string name="settings_theme_dark">Gelap (Dark)</string>
+    <string name="settings_language_label">Bahasa</string>
+    <string name="settings_language_id">Bahasa Indonesia</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_language_note">Data buatan pengguna (nama exercise, kategori, workout plan, dan catatan) tidak diterjemahkan.</string>
+    <string name="settings_weight_unit_label">Satuan berat</string>
+    <string name="settings_weight_unit_kg">Kilogram (kg)</string>
+    <string name="settings_weight_unit_lb">Pon (lb)</string>
+
+    <!-- Workout Settings -->
+    <string name="settings_workout_autostart_title">Mulai Rest Timer otomatis</string>
+    <string name="settings_workout_autostart_desc">Mulai rest timer otomatis setelah Anda menandai set selesai. Anda tetap bisa memulainya secara manual.</string>
+    <string name="settings_workout_exercise_view_title">Tampilan daftar Exercise</string>
+    <string name="settings_workout_history_view_title">Tampilan daftar History</string>
+    <string name="settings_workout_category_sort_title">Urutan Category</string>
+    <string name="settings_view_list">List</string>
+    <string name="settings_view_card">Card</string>
+    <string name="settings_sort_alpha">Alfabetis (A–Z)</string>
+    <string name="settings_sort_custom">Urutan kustom</string>
+    <string name="settings_workout_plan_note">Workout Plan hanya menyimpan susunan exercise — tidak menyimpan target set, repetisi, atau beban tetap.</string>
+
+    <!-- Rest Timer Settings (PRD §5.6, §5.17, Figma Screen 3) -->
+    <string name="rest_default_duration_label">Durasi default</string>
+    <string name="rest_custom_chip">Custom</string>
+    <string name="rest_custom_dialog_title">Durasi Istirahat Kustom</string>
+    <string name="rest_custom_minutes_label">Menit</string>
+    <string name="rest_custom_seconds_label">Detik</string>
+    <string name="rest_custom_error_range">Masukkan durasi antara 1 detik hingga 60 menit.</string>
+    <string name="rest_running_timer_note">Perubahan default tidak mengubah timer yang sedang berjalan kecuali diterapkan saat latihan aktif.</string>
+    <string name="rest_when_finished_label">Saat timer selesai</string>
+    <string name="rest_toggle_audio">Audio</string>
+    <string name="rest_toggle_visual">Visual (notifikasi)</string>
+    <string name="rest_toggle_vibration">Getar</string>
+    <string name="rest_permissions_label">Izin sistem</string>
+    <string name="rest_perm_notifications_title">Notifikasi (Android 13+)</string>
+    <string name="rest_perm_exact_alarm_title">Alarm tepat waktu</string>
+    <string name="rest_perm_granted">Diizinkan</string>
+    <string name="rest_perm_denied">Belum diizinkan</string>
+    <string name="rest_perm_not_required">Diatur sistem</string>
+    <string name="rest_perm_explanation">Alarm tepat waktu membuat notifikasi muncul saat timer habis. Tanpa izin ini timer tetap jalan, tetapi notifikasi bisa terlambat.</string>
+    <string name="rest_perm_manage_cta">Atur izin</string>
+    <string name="rest_perm_request_notif_cta">Izinkan notifikasi</string>
+    <string name="rest_perm_open_exact_alarm_cta">Izinkan alarm tepat waktu</string>
+    <string name="rest_force_stop_footer">Timer tetap jalan saat app di background atau di-swipe dari Recent Apps. Force Stop dapat menghentikannya.</string>
+
+    <!-- Rest Timer Notification (Background) -->
+    <string name="rest_timer_finished_title">Waktu istirahat selesai</string>
+    <string name="rest_timer_finished_body">Siap untuk set berikutnya di %1$s.</string>
+    <string name="rest_timer_channel_audio_vibrate">Rest Timer (Suara &amp; Getar)</string>
+    <string name="rest_timer_channel_audio_only">Rest Timer (Suara Saja)</string>
+    <string name="rest_timer_channel_vibrate_only">Rest Timer (Getar Saja)</string>
+    <string name="rest_timer_channel_silent">Rest Timer (Visual Saja)</string>
+
+    <!-- About Screen -->
+    <string name="about_app_section">Aplikasi</string>
+    <string name="about_version_label">Versi</string>
+    <string name="about_build_label">Kode build</string>
+    <string name="about_schema_label">Skema database</string>
+    <string name="about_privacy_section">Privasi &amp; Kepemilikan Data</string>
+    <string name="about_privacy_body">Gym Tracker 100% lokal dan offline. Seluruh catatan latihan tersimpan eksklusif di penyimpanan privat perangkat ini. Tidak ada akun, cloud sync, iklan, analitik pihak ketiga, maupun izin internet.</string>
+    <string name="about_backup_policy_title">Android Auto Backup Dinonaktifkan</string>
+    <string name="about_backup_policy_body">Backup cloud Android dan transfer antar perangkat dinonaktifkan secara eksplisit. Gunakan fitur Backup &amp; Restore (.gymbackup) di dalam aplikasi. File backup tidak dienkripsi — simpan file ekspor dengan aman.</string>
+    <string name="about_timer_notice_title">Keterbatasan Rest Timer &amp; OS</string>
+    <string name="about_timer_notice_body">Notifikasi rest timer tetap berjalan saat aplikasi di background atau di-swipe dari Recent Apps. Namun Force Stop atau pembatasan baterai OEM yang agresif dapat menghentikan alarm.</string>
+</resources>

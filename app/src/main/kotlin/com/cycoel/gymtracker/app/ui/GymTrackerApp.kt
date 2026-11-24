@@ -2,6 +2,7 @@ package com.cycoel.gymtracker.app.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -15,6 +16,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +37,8 @@ import androidx.navigation.compose.rememberNavController
 import com.cycoel.gymtracker.app.navigation.GymTrackerNavGraph
 import com.cycoel.gymtracker.app.navigation.GymTrackerRoutes
 import com.cycoel.gymtracker.app.navigation.TopLevelDestination
+import com.cycoel.gymtracker.core.i18n.tr
+import com.cycoel.gymtracker.feature.onboarding.OnboardingScreen
 import com.cycoel.gymtracker.feature.session.AppSessionCoordinatorViewModel
 import com.cycoel.gymtracker.feature.session.AppSessionEvent
 import com.cycoel.gymtracker.feature.session.DiscardWorkoutDialog
@@ -43,20 +47,37 @@ import com.cycoel.gymtracker.feature.session.DiscardWorkoutDialog
 // GymTrackerApp — top-level Composable
 //
 // Hosts:
-//   • Material 3 Scaffold
-//   • Bottom Navigation Bar (4 tabs; PRD §4)
+//   • First-run optional Setup Wizard gate (PRD §5.17)
+//   • Material 3 Scaffold + Bottom Navigation Bar (4 tabs; PRD §4)
 //   • NavHost via GymTrackerNavGraph
 //   • Active Workout navigation lock & app-launch Draft Recovery dialog (PRD §4.1, §5.7)
 // ─────────────────────────────────────────────────────────────────────────────
 @Composable
 fun GymTrackerApp(
+    appPreferencesState: AppPreferencesUiState = AppPreferencesUiState(isLoaded = true),
     navController: NavHostController = rememberNavController(),
     sessionCoordinator: AppSessionCoordinatorViewModel = hiltViewModel(),
 ) {
+    val sessionState by sessionCoordinator.uiState.collectAsStateWithLifecycle()
+
+    // Wait briefly for initial DataStore snapshot so Onboarding / Theme never flickers on cold start.
+    if (!appPreferencesState.isLoaded) {
+        Surface(
+            color = MaterialTheme.colorScheme.background,
+            modifier = Modifier.fillMaxSize(),
+        ) {}
+        return
+    }
+
+    // PRD §5.17: Show optional Setup Wizard on first launch only (never over an active draft).
+    if (!appPreferencesState.preferences.onboardingCompleted && !sessionState.hasDraft) {
+        OnboardingScreen()
+        return
+    }
+
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val currentRoute = currentDestination?.route
-    val sessionState by sessionCoordinator.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) {
@@ -125,14 +146,17 @@ fun GymTrackerApp(
             onDismissRequest = { /* Require explicit Resume or Discard choice */ },
             title = {
                 Text(
-                    text = "Resume workout?",
+                    text = tr("Lanjutkan latihan?", "Resume workout?"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
             },
             text = {
                 Text(
-                    text = "Draft \"${sessionState.draftPlanName}\" found. Resume now or discard this draft.",
+                    text = tr(
+                        "Draft \"${sessionState.draftPlanName}\" ditemukan. Lanjutkan sekarang atau buang draft ini.",
+                        "Draft \"${sessionState.draftPlanName}\" found. Resume now or discard this draft.",
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -142,7 +166,7 @@ fun GymTrackerApp(
                     onClick = sessionCoordinator::onResumeWorkout,
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Resume")
+                    Text(tr("Lanjutkan", "Resume"))
                 }
             },
             dismissButton = {
@@ -150,7 +174,7 @@ fun GymTrackerApp(
                     onClick = sessionCoordinator::onRequestDiscardDraft,
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Discard")
+                    Text(tr("Buang", "Discard"))
                 }
             },
         )
@@ -163,14 +187,17 @@ fun GymTrackerApp(
             onDismissRequest = sessionCoordinator::onDismissConflictDialog,
             title = {
                 Text(
-                    text = "Workout already in progress",
+                    text = tr("Latihan sedang berlangsung", "Workout already in progress"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
             },
             text = {
                 Text(
-                    text = "You already have an unfinished workout (\"$conflictName\"). Resume it or discard it before starting another plan.",
+                    text = tr(
+                        "Anda masih memiliki latihan yang belum selesai (\"$conflictName\"). Lanjutkan atau buang draft sebelum memulai plan lain.",
+                        "You already have an unfinished workout (\"$conflictName\"). Resume it or discard it before starting another plan.",
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -180,7 +207,7 @@ fun GymTrackerApp(
                     onClick = sessionCoordinator::onResumeWorkout,
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Resume Workout")
+                    Text(tr("Lanjutkan Latihan", "Resume Workout"))
                 }
             },
             dismissButton = {
@@ -188,7 +215,7 @@ fun GymTrackerApp(
                     onClick = sessionCoordinator::onRequestDiscardDraft,
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Discard Draft")
+                    Text(tr("Buang Draft", "Discard Draft"))
                 }
             },
         )

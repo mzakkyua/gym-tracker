@@ -56,16 +56,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cycoel.gymtracker.core.i18n.LocalAppLanguage
+import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.components.CompactChip
 import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
 import com.cycoel.gymtracker.domain.history.CalendarDayCell
+import com.cycoel.gymtracker.domain.model.AppLanguage
 import com.cycoel.gymtracker.feature.history.UndoDeleteBanner
 import java.time.Month
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
-private val WEEKDAY_HEADERS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+private val WEEKDAY_HEADERS_EN = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+private val WEEKDAY_HEADERS_ID = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")
 
 /**
  * Interactive monthly Calendar screen matching Figma `3 · History, Calendar & Analytics.png` Screen 4
@@ -87,7 +91,7 @@ fun CalendarScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Calendar",
+                        text = tr("Kalender", "Calendar"),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
@@ -96,14 +100,14 @@ fun CalendarScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = tr("Kembali", "Back"),
                         )
                     }
                 },
                 actions = {
                     if (uiState.displayedMonth != YearMonth.from(uiState.today)) {
                         TextButton(onClick = viewModel::onJumpToToday) {
-                            Text("Today", fontWeight = FontWeight.SemiBold)
+                            Text(tr("Hari ini", "Today"), fontWeight = FontWeight.SemiBold)
                         }
                     }
                 },
@@ -175,9 +179,14 @@ fun CalendarScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Weekday header (Mon..Sun)
+                    // Weekday header (Mon..Sun / Sen..Min)
+                    val weekdayHeaders = if (LocalAppLanguage.current == AppLanguage.INDONESIAN) {
+                        WEEKDAY_HEADERS_ID
+                    } else {
+                        WEEKDAY_HEADERS_EN
+                    }
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        WEEKDAY_HEADERS.forEach { dayName ->
+                        weekdayHeaders.forEach { dayName ->
                             Text(
                                 text = dayName,
                                 style = MaterialTheme.typography.labelMedium,
@@ -215,7 +224,10 @@ fun CalendarScreen(
 
                     // Helper caption
                     Text(
-                        text = "Tap any date to view recorded workouts for that day.",
+                        text = tr(
+                            "Ketuk tanggal mana saja untuk melihat sesi latihan pada hari tersebut.",
+                            "Tap any date to view recorded workouts for that day.",
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,

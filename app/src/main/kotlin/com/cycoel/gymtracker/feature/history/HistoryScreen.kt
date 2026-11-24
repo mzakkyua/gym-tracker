@@ -70,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.components.CompactChip
 import com.cycoel.gymtracker.core.ui.components.ConfirmDeleteDialog
 import com.cycoel.gymtracker.core.ui.components.EmptyStateCard
@@ -159,7 +160,7 @@ fun HistoryScreen(
                 OutlinedTextField(
                     value = uiState.criteria.searchQuery,
                     onValueChange = viewModel::onSearchQueryChange,
-                    placeholder = { Text("Search plan or exercise...") },
+                    placeholder = { Text(tr("Cari plan atau exercise...", "Search plan or exercise...")) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.Search,
@@ -172,7 +173,7 @@ fun HistoryScreen(
                             IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Clear search",
+                                    contentDescription = tr("Hapus pencarian", "Clear search"),
                                 )
                             }
                         }
@@ -194,7 +195,7 @@ fun HistoryScreen(
                 val dateLabel = formatCompactDateRange(
                     uiState.criteria.startDate,
                     uiState.criteria.endDate,
-                ) ?: "Date"
+                ) ?: tr("Tanggal", "Date")
 
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
@@ -223,16 +224,22 @@ fun HistoryScreen(
                         )
                     }
                     item(key = "sort_chip") {
+                        val sortLabel = when (uiState.criteria.sortOrder) {
+                            HistorySortOrder.NEWEST_FIRST -> tr("Terbaru", "Newest First")
+                            HistorySortOrder.OLDEST_FIRST -> tr("Terlama", "Oldest First")
+                            HistorySortOrder.DURATION -> tr("Durasi Terlama", "Longest Duration")
+                            HistorySortOrder.TOTAL_VOLUME -> tr("Volume Tertinggi", "Highest Volume")
+                        }
                         GymTrackerFilterChip(
                             selected = true,
-                            label = uiState.criteria.sortOrder.displayLabel(),
+                            label = sortLabel,
                             onClick = viewModel::onOpenSortDialog,
                         )
                     }
                     if (uiState.criteria.hasActiveFilters) {
                         item(key = "clear_filters") {
                             TextButton(onClick = viewModel::onClearAllFilters) {
-                                Text("Clear")
+                                Text(tr("Reset", "Clear"))
                             }
                         }
                     }
@@ -259,8 +266,11 @@ fun HistoryScreen(
                         ) {
                             EmptyStateCard(
                                 icon = Icons.Default.History,
-                                title = "No workout history yet",
-                                description = "Complete and save a workout session from the Workout tab to see it recorded here.",
+                                title = tr("Belum ada histori latihan", "No workout history yet"),
+                                description = tr(
+                                    "Selesaikan dan simpan sesi latihan dari tab Workout untuk melihatnya di sini.",
+                                    "Complete and save a workout session from the Workout tab to see it recorded here.",
+                                ),
                             )
                         }
                     }
@@ -274,9 +284,12 @@ fun HistoryScreen(
                         ) {
                             EmptyStateCard(
                                 icon = Icons.Default.SearchOff,
-                                title = "No matching workouts",
-                                description = "Try adjusting your search query or active filters.",
-                                actionLabel = "Clear Filters",
+                                title = tr("Tidak ada latihan yang cocok", "No matching workouts"),
+                                description = tr(
+                                    "Coba ubah kata kunci pencarian atau filter yang aktif.",
+                                    "Try adjusting your search query or active filters.",
+                                ),
+                                actionLabel = tr("Reset Filter", "Clear Filters"),
                                 onAction = viewModel::onClearAllFilters,
                             )
                         }

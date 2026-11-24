@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.components.CategoryNameDialog
 import com.cycoel.gymtracker.core.ui.components.ConfirmDeleteDialog
 import com.cycoel.gymtracker.core.ui.components.DragReorderControls
@@ -82,12 +83,12 @@ fun CategoriesTabContent(
             GymTrackerFilterChip(
                 selected = uiState.sortMode == CategorySortMode.CUSTOM,
                 onClick = { onSortModeChange(CategorySortMode.CUSTOM) },
-                label = "Custom Order",
+                label = tr("Urutan Kustom", "Custom Order"),
             )
             if (uiState.sortMode == CategorySortMode.CUSTOM && uiState.items.size > 1) {
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
-                    text = "Drag to reorder",
+                    text = tr("Geser untuk mengurutkan", "Drag to reorder"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -109,9 +110,12 @@ fun CategoriesTabContent(
                 ) {
                     EmptyStateCard(
                         icon = Icons.Default.Category,
-                        title = "No categories yet",
-                        description = "Create custom categories (e.g. Push, Legs, Core) to organize and filter your exercises.",
-                        actionLabel = "Create Category",
+                        title = tr("Belum ada category", "No categories yet"),
+                        description = tr(
+                            "Buat category kustom (mis. Push, Legs, Core) untuk mengelompokkan dan memfilter exercise Anda.",
+                            "Create custom categories (e.g. Push, Legs, Core) to organize and filter your exercises.",
+                        ),
+                        actionLabel = tr("Buat Category", "Create Category"),
                         onAction = onOpenCreateEditor,
                     )
                 }
@@ -194,22 +198,22 @@ fun CategoriesTabContent(
 
                                 IconButton(
                                     onClick = { onOpenRenameEditor(item.category) },
-                                    modifier = Modifier.size(36.dp),
+                                    modifier = Modifier.size(44.dp),
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Edit,
-                                        contentDescription = "Rename ${item.category.name}",
+                                        contentDescription = tr("Ubah nama ${item.category.name}", "Rename ${item.category.name}"),
                                         modifier = Modifier.size(20.dp),
                                     )
                                 }
 
                                 IconButton(
                                     onClick = { onRequestDeleteCategory(item.category) },
-                                    modifier = Modifier.size(36.dp),
+                                    modifier = Modifier.size(44.dp),
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Delete,
-                                        contentDescription = "Delete ${item.category.name}",
+                                        contentDescription = tr("Hapus ${item.category.name}", "Delete ${item.category.name}"),
                                         tint = MaterialTheme.colorScheme.error,
                                         modifier = Modifier.size(20.dp),
                                     )

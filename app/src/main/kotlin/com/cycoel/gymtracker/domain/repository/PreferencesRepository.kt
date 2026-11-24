@@ -19,6 +19,7 @@ interface PreferencesRepository {
     suspend fun setTheme(theme: AppTheme)
     suspend fun setWeightUnit(weightUnit: WeightUnit)
     suspend fun setDefaultRestDurationSeconds(seconds: Int)
+    suspend fun setAutoStartRestTimer(enabled: Boolean)
     suspend fun setRestTimerAudioEnabled(enabled: Boolean)
     suspend fun setRestTimerVisualEnabled(enabled: Boolean)
     suspend fun setRestTimerVibrationEnabled(enabled: Boolean)

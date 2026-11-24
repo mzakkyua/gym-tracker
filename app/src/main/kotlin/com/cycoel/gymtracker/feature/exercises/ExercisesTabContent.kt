@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.components.ArchivedBadgeChip
 import com.cycoel.gymtracker.core.ui.components.CategoryBadgeChip
 import com.cycoel.gymtracker.core.ui.components.ConfirmDeleteDialog
@@ -94,12 +95,12 @@ fun ExercisesTabContent(
         OutlinedTextField(
             value = uiState.filter.query,
             onValueChange = onQueryChange,
-            placeholder = { Text("Search exercise name...") },
+            placeholder = { Text(tr("Cari nama exercise...", "Search exercise name...")) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
                 if (uiState.filter.query.isNotEmpty()) {
                     IconButton(onClick = { onQueryChange("") }) {
-                        Icon(Icons.Default.Close, contentDescription = "Clear search")
+                        Icon(Icons.Default.Close, contentDescription = tr("Hapus pencarian", "Clear search"))
                     }
                 }
             },
@@ -129,7 +130,7 @@ fun ExercisesTabContent(
             GymTrackerFilterChip(
                 selected = allSelected,
                 onClick = onClearFilters,
-                label = "All",
+                label = tr("Semua", "All"),
             )
             ExerciseType.entries.forEach { type ->
                 GymTrackerFilterChip(
@@ -148,7 +149,7 @@ fun ExercisesTabContent(
             GymTrackerFilterChip(
                 selected = uiState.filter.includeArchived,
                 onClick = onToggleIncludeArchived,
-                label = "Archived",
+                label = tr("Arsip", "Archived"),
             )
         }
 
@@ -169,9 +170,12 @@ fun ExercisesTabContent(
                 ) {
                     EmptyStateCard(
                         icon = Icons.Default.FitnessCenter,
-                        title = "No exercises yet",
-                        description = "Create your personal exercise list. Gym Tracker does not include a built-in library so every exercise fits your training.",
-                        actionLabel = "Create Exercise",
+                        title = tr("Belum ada exercise", "No exercises yet"),
+                        description = tr(
+                            "Buat daftar exercise pribadi Anda. Gym Tracker tidak memakai library bawaan agar setiap exercise sesuai latihan Anda.",
+                            "Create your personal exercise list. Gym Tracker does not include a built-in library so every exercise fits your training.",
+                        ),
+                        actionLabel = tr("Buat Exercise", "Create Exercise"),
                         onAction = onOpenCreateEditor,
                     )
                 }
@@ -185,9 +189,12 @@ fun ExercisesTabContent(
                 ) {
                     EmptyStateCard(
                         icon = Icons.Default.Search,
-                        title = "No matching exercises",
-                        description = "Try adjusting your search or selected filters.",
-                        actionLabel = "Clear Filters",
+                        title = tr("Tidak ada exercise yang cocok", "No matching exercises"),
+                        description = tr(
+                            "Coba ubah kata kunci pencarian atau filter yang dipilih.",
+                            "Try adjusting your search or selected filters.",
+                        ),
+                        actionLabel = tr("Reset Filter", "Clear Filters"),
                         onAction = onClearFilters,
                     )
                 }

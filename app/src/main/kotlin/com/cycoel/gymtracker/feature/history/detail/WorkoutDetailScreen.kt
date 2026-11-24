@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.components.CompactChip
 import com.cycoel.gymtracker.core.ui.components.ConfirmDeleteDialog
 import com.cycoel.gymtracker.core.ui.components.EmptyStateCard
@@ -80,7 +81,7 @@ fun WorkoutDetailScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = uiState.planName.ifBlank { "Workout Detail" },
+                        text = uiState.planName.ifBlank { tr("Detail Latihan", "Workout Detail") },
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -91,7 +92,7 @@ fun WorkoutDetailScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = tr("Kembali", "Back"),
                         )
                     }
                 },
@@ -100,13 +101,13 @@ fun WorkoutDetailScreen(
                         IconButton(onClick = { onEditWorkout(uiState.sessionId) }) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
-                                contentDescription = "Edit Workout",
+                                contentDescription = tr("Edit Latihan", "Edit Workout"),
                             )
                         }
                         IconButton(onClick = viewModel::onRequestDelete) {
                             Icon(
                                 imageVector = Icons.Default.DeleteOutline,
-                                contentDescription = "Delete Workout",
+                                contentDescription = tr("Hapus Latihan", "Delete Workout"),
                             )
                         }
                     }

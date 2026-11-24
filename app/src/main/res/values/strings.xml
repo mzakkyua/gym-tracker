@@ -8,4 +8,111 @@
     <string name="nav_history">History</string>
     <string name="nav_analytics">Analytics</string>
     <string name="nav_settings">Settings</string>
+
+    <!-- Common -->
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_done">Done</string>
+    <string name="action_apply">Apply</string>
+    <string name="action_ok">OK</string>
+
+    <!-- Onboarding Setup Wizard (PRD §5.17, Figma Screen 1) -->
+    <string name="onboarding_skip">Skip setup</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_finish">Start Training</string>
+    <string name="onboarding_welcome_title">Welcome to Gym Tracker</string>
+    <string name="onboarding_welcome_subtitle">Track your personal exercises, workout plans, sets, rest timer, and progress completely offline on your device.</string>
+    <string name="onboarding_welcome_point_offline">100% local &amp; offline — no account, cloud sync, or ads.</string>
+    <string name="onboarding_welcome_point_personal">Build your own personal exercises, categories, and workout plans.</string>
+    <string name="onboarding_welcome_point_backup">Automatic local backups plus manual backup, restore, and CSV/Excel export.</string>
+    <string name="onboarding_language_title">Choose language</string>
+    <string name="onboarding_language_subtitle">You can change this anytime in Settings. Exercise names, plans, and notes are not translated.</string>
+    <string name="onboarding_theme_title">Choose theme</string>
+    <string name="onboarding_theme_subtitle">Pick how Gym Tracker looks. Changes apply immediately.</string>
+    <string name="onboarding_unit_title">Choose weight unit</string>
+    <string name="onboarding_unit_subtitle">Weights are stored with exact precision so switching units never alters your history.</string>
+    <string name="onboarding_workout_title">Workout preferences</string>
+    <string name="onboarding_workout_subtitle">Choose your default rest timer duration and set completion behavior. You can adjust this anytime in Settings.</string>
+    <string name="onboarding_finish_title">You\'re all set!</string>
+    <string name="onboarding_finish_subtitle">Review your initial setup below. Every preference can be updated later in Settings.</string>
+
+    <!-- Settings Overview (PRD §5.17, Figma Screen 2) -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_general_title">General</string>
+    <string name="settings_workout_title">Workout</string>
+    <string name="settings_rest_timer_title">Rest Timer</string>
+    <string name="settings_data_management_title">Data Management</string>
+    <string name="settings_about_title">About</string>
+    <string name="settings_privacy_footer">All data is stored locally on this device. No account, cloud sync, or third-party analytics.</string>
+
+    <!-- General Settings -->
+    <string name="settings_theme_label">Theme</string>
+    <string name="settings_theme_system">System Default</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_language_label">Language</string>
+    <string name="settings_language_id">Bahasa Indonesia</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_language_note">User-generated data (exercise names, categories, workout plans, and notes) is never translated.</string>
+    <string name="settings_weight_unit_label">Weight unit</string>
+    <string name="settings_weight_unit_kg">Kilograms (kg)</string>
+    <string name="settings_weight_unit_lb">Pounds (lb)</string>
+
+    <!-- Workout Settings -->
+    <string name="settings_workout_autostart_title">Auto-start Rest Timer</string>
+    <string name="settings_workout_autostart_desc">Automatically start the rest timer when you mark a set as completed. You can always start it manually.</string>
+    <string name="settings_workout_exercise_view_title">Exercises list layout</string>
+    <string name="settings_workout_history_view_title">History list layout</string>
+    <string name="settings_workout_category_sort_title">Category sorting</string>
+    <string name="settings_view_list">List</string>
+    <string name="settings_view_card">Card</string>
+    <string name="settings_sort_alpha">Alphabetical (A–Z)</string>
+    <string name="settings_sort_custom">Custom order</string>
+    <string name="settings_workout_plan_note">Workout Plans store your exercise order only—never fixed target sets, reps, or weights.</string>
+
+    <!-- Rest Timer Settings (PRD §5.6, §5.17, Figma Screen 3) -->
+    <string name="rest_default_duration_label">Default duration</string>
+    <string name="rest_custom_chip">Custom</string>
+    <string name="rest_custom_dialog_title">Custom Rest Duration</string>
+    <string name="rest_custom_minutes_label">Minutes</string>
+    <string name="rest_custom_seconds_label">Seconds</string>
+    <string name="rest_custom_error_range">Enter a duration between 1 second and 60 minutes.</string>
+    <string name="rest_running_timer_note">Changing the default does not alter a currently running timer unless you apply it during the active workout.</string>
+    <string name="rest_when_finished_label">When timer finishes</string>
+    <string name="rest_toggle_audio">Audio</string>
+    <string name="rest_toggle_visual">Visual (notification)</string>
+    <string name="rest_toggle_vibration">Vibration</string>
+    <string name="rest_permissions_label">System permissions</string>
+    <string name="rest_perm_notifications_title">Notifications (Android 13+)</string>
+    <string name="rest_perm_exact_alarm_title">Exact alarms</string>
+    <string name="rest_perm_granted">Allowed</string>
+    <string name="rest_perm_denied">Not allowed</string>
+    <string name="rest_perm_not_required">Managed by OS</string>
+    <string name="rest_perm_explanation">Exact alarms ensure notifications appear right when the rest timer finishes. Without this permission, the timer still runs but notifications may be delayed.</string>
+    <string name="rest_perm_manage_cta">Manage permissions</string>
+    <string name="rest_perm_request_notif_cta">Allow notifications</string>
+    <string name="rest_perm_open_exact_alarm_cta">Allow exact alarms</string>
+    <string name="rest_force_stop_footer">The timer keeps running when the app is in the background or swiped from Recent Apps. Force Stop can stop scheduled alarms.</string>
+
+    <!-- Rest Timer Notification (Background) -->
+    <string name="rest_timer_finished_title">Rest timer finished</string>
+    <string name="rest_timer_finished_body">Ready for your next set in %1$s.</string>
+    <string name="rest_timer_channel_audio_vibrate">Rest Timer (Sound &amp; Vibration)</string>
+    <string name="rest_timer_channel_audio_only">Rest Timer (Sound Only)</string>
+    <string name="rest_timer_channel_vibrate_only">Rest Timer (Vibration Only)</string>
+    <string name="rest_timer_channel_silent">Rest Timer (Visual Only)</string>
+
+    <!-- About Screen -->
+    <string name="about_app_section">Application</string>
+    <string name="about_version_label">Version</string>
+    <string name="about_build_label">Build code</string>
+    <string name="about_schema_label">Database schema</string>
+    <string name="about_privacy_section">Privacy &amp; Data Ownership</string>
+    <string name="about_privacy_body">Gym Tracker is 100% local-first and offline. Your workout records stay exclusively in private storage on this device. There is no account, no cloud sync, no ads, no third-party analytics, and no internet permission.</string>
+    <string name="about_backup_policy_title">Android Auto Backup Disabled</string>
+    <string name="about_backup_policy_body">Android cloud backup and device-to-device transfer are explicitly disabled. Use in-app Backup &amp; Restore (.gymbackup) to move or safeguard your data. Backup files are unencrypted—store exported files safely.</string>
+    <string name="about_timer_notice_title">Rest Timer &amp; OS Limitations</string>
+    <string name="about_timer_notice_body">Rest timer alerts continue when the app is backgrounded or swiped away from Recent Apps. However, Force Stop or aggressive OEM battery restrictions can cancel scheduled alarms.</string>
 </resources>

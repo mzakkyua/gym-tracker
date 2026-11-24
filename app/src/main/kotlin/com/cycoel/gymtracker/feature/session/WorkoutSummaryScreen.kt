@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.components.CompactChip
 import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
 import com.cycoel.gymtracker.domain.model.SessionExerciseStatus
@@ -106,7 +107,7 @@ fun WorkoutSummaryScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Workout Summary",
+                        text = tr("Ringkasan Latihan", "Workout Summary"),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
@@ -117,7 +118,11 @@ fun WorkoutSummaryScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = if (uiState.isSaved) "Go to Dashboard" else "Back to Edit",
+                            contentDescription = if (uiState.isSaved) {
+                                tr("Ke Dashboard", "Go to Dashboard")
+                            } else {
+                                tr("Kembali Edit", "Back to Edit")
+                            },
                         )
                     }
                 },
@@ -154,7 +159,7 @@ fun WorkoutSummaryScreen(
                                         .weight(1f)
                                         .height(48.dp),
                                 ) {
-                                    Text("Go to Dashboard", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(tr("Ke Dashboard", "Go to Dashboard"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 Button(
                                     onClick = onViewHistory,
@@ -163,7 +168,7 @@ fun WorkoutSummaryScreen(
                                         .weight(1.1f)
                                         .height(48.dp),
                                 ) {
-                                    Text("View Workout History", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(tr("Lihat History", "View Workout History"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             } else {
                                 OutlinedButton(
@@ -179,7 +184,7 @@ fun WorkoutSummaryScreen(
                                         .weight(1f)
                                         .height(48.dp),
                                 ) {
-                                    Text("Back to Edit", fontWeight = FontWeight.SemiBold)
+                                    Text(tr("Kembali Edit", "Back to Edit"), fontWeight = FontWeight.SemiBold)
                                 }
                                 Button(
                                     onClick = viewModel::onRequestSave,

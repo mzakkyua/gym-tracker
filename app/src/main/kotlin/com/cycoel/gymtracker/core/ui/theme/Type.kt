@@ -2,37 +2,27 @@ package com.cycoel.gymtracker.core.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.cycoel.gymtracker.R
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Typography — sourced from docs/design/TOKENS.md
 //
-// Font: Inter
+// Font: Inter (bundled static TTFs in app/src/main/res/font/, SIL OFL 1.1)
 // Scale: Display 32 | Headline 24 | Title 18 | Body 14 | Label 12 | Caption 11
-//
-// NOTE: Inter is not bundled with Android by default.
-// Add Inter font files under app/src/main/res/font/ before first run.
-// Until fonts are added, the system default sans-serif is used as fallback
-// (defined via fontFamily = FontFamily.SansSerif below).
-//
-// To add Inter (Milestone 7 / Polish):
-//   1. Download Inter from https://fonts.google.com/specimen/Inter
-//   2. Place inter_regular.ttf, inter_medium.ttf, inter_semibold.ttf,
-//      inter_bold.ttf in app/src/main/res/font/
-//   3. Replace FontFamily.SansSerif with the FontFamily definition below.
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Uncomment when Inter font files are available in res/font/:
-// val InterFontFamily = FontFamily(
-//     Font(R.font.inter_regular,  FontWeight.Normal),
-//     Font(R.font.inter_medium,   FontWeight.Medium),
-//     Font(R.font.inter_semibold, FontWeight.SemiBold),
-//     Font(R.font.inter_bold,     FontWeight.Bold),
-// )
+val InterFontFamily = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold),
+)
 
-private val AppFontFamily = FontFamily.SansSerif // Replace with InterFontFamily after font files added.
+private val AppFontFamily = InterFontFamily
 
 val GymTrackerTypography = Typography(
     // Display — 32sp — used for large hero numbers (e.g., dashboard stats)

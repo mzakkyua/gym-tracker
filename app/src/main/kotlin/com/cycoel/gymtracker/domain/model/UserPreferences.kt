@@ -35,6 +35,7 @@ data class UserPreferences(
     val theme: AppTheme = AppTheme.SYSTEM,
     val weightUnit: WeightUnit = WeightUnit.KG,
     val defaultRestDurationSeconds: Int = DEFAULT_REST_DURATION_SECONDS,
+    val autoStartRestTimer: Boolean = true,
     val restTimerAudioEnabled: Boolean = true,
     val restTimerVisualEnabled: Boolean = true,
     val restTimerVibrationEnabled: Boolean = true,

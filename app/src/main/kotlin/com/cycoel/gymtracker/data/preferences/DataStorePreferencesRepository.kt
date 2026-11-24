@@ -40,6 +40,7 @@ class DataStorePreferencesRepository @Inject constructor(
                 defaultRestDurationSeconds = (prefs[Keys.DEFAULT_REST_DURATION_SECONDS]
                     ?: UserPreferences.DEFAULT_REST_DURATION_SECONDS)
                     .coerceAtLeast(1),
+                autoStartRestTimer = prefs[Keys.AUTO_START_REST_TIMER] ?: true,
                 restTimerAudioEnabled = prefs[Keys.REST_TIMER_AUDIO_ENABLED] ?: true,
                 restTimerVisualEnabled = prefs[Keys.REST_TIMER_VISUAL_ENABLED] ?: true,
                 restTimerVibrationEnabled = prefs[Keys.REST_TIMER_VIBRATION_ENABLED] ?: true,
@@ -65,6 +66,10 @@ class DataStorePreferencesRepository @Inject constructor(
     override suspend fun setDefaultRestDurationSeconds(seconds: Int) {
         require(seconds > 0) { "Default rest duration must be greater than 0 seconds." }
         dataStore.edit { it[Keys.DEFAULT_REST_DURATION_SECONDS] = seconds }
+    }
+
+    override suspend fun setAutoStartRestTimer(enabled: Boolean) {
+        dataStore.edit { it[Keys.AUTO_START_REST_TIMER] = enabled }
     }
 
     override suspend fun setRestTimerAudioEnabled(enabled: Boolean) {
@@ -105,6 +110,7 @@ class DataStorePreferencesRepository @Inject constructor(
         val THEME = stringPreferencesKey("theme")
         val WEIGHT_UNIT = stringPreferencesKey("weight_unit")
         val DEFAULT_REST_DURATION_SECONDS = intPreferencesKey("default_rest_duration_seconds")
+        val AUTO_START_REST_TIMER = booleanPreferencesKey("auto_start_rest_timer")
         val REST_TIMER_AUDIO_ENABLED = booleanPreferencesKey("rest_timer_audio_enabled")
         val REST_TIMER_VISUAL_ENABLED = booleanPreferencesKey("rest_timer_visual_enabled")
         val REST_TIMER_VIBRATION_ENABLED = booleanPreferencesKey("rest_timer_vibration_enabled")

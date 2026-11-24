@@ -1,5 +1,7 @@
 package com.cycoel.gymtracker.feature.session
 
+import com.cycoel.gymtracker.core.i18n.tr
+
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -215,13 +217,13 @@ fun ActiveWorkoutScreen(
                             IconButton(onClick = viewModel::onPauseWorkout) {
                                 Icon(
                                     imageVector = Icons.Default.Pause,
-                                    contentDescription = "Pause Workout",
+                                    contentDescription = tr("Jeda Latihan", "Pause Workout"),
                                     tint = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                             TextButton(onClick = viewModel::onRequestFinish) {
                                 Text(
-                                    text = "Finish",
+                                    text = tr("Selesai", "Finish"),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary,

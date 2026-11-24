@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.domain.model.ListViewMode
 import com.cycoel.gymtracker.feature.categories.CategoriesTabContent
 import com.cycoel.gymtracker.feature.categories.CategoriesViewModel
@@ -120,9 +121,9 @@ fun WorkoutScreen(
                                     Icons.AutoMirrored.Filled.ViewList
                                 },
                                 contentDescription = if (isList) {
-                                    "Switch to card view"
+                                    tr("Ubah ke tampilan kartu", "Switch to card view")
                                 } else {
-                                    "Switch to list view"
+                                    tr("Ubah ke tampilan daftar", "Switch to list view")
                                 },
                             )
                         }

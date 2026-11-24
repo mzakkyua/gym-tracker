@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.components.ArchivedBadgeChip
 import com.cycoel.gymtracker.core.ui.components.CategoryBadgeChip
 import com.cycoel.gymtracker.core.ui.components.ConfirmDeleteDialog
@@ -84,9 +85,12 @@ fun PlansTabContent(
             ) {
                 EmptyStateCard(
                     icon = Icons.AutoMirrored.Filled.ListAlt,
-                    title = "No workout plans yet",
-                    description = "Build your first workout plan from your personal exercise list. Plans define the exercises and order for your gym sessions.",
-                    actionLabel = "Create Plan",
+                    title = tr("Belum ada workout plan", "No workout plans yet"),
+                    description = tr(
+                        "Buat workout plan pertama dari daftar exercise pribadi Anda. Plan menentukan susunan exercise untuk sesi latihan.",
+                        "Build your first workout plan from your personal exercise list. Plans define the exercises and order for your gym sessions.",
+                    ),
+                    actionLabel = tr("Buat Plan", "Create Plan"),
                     onAction = onCreatePlan,
                 )
             }
@@ -121,7 +125,7 @@ fun PlansTabContent(
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Workout paused",
+                                        text = tr("Latihan dijeda", "Workout paused"),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
                                     )
@@ -137,7 +141,7 @@ fun PlansTabContent(
                                     shape = MaterialTheme.shapes.large,
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                                 ) {
-                                    Text("Resume")
+                                    Text(tr("Lanjutkan", "Resume"))
                                 }
                             }
                         }
@@ -158,7 +162,7 @@ fun PlansTabContent(
                 if (uiState.archivedPlans.isNotEmpty()) {
                     item(key = "archived_header") {
                         Text(
-                            text = "Archived Plans (${uiState.archivedPlans.size})",
+                            text = tr("Plan Arsip (${uiState.archivedPlans.size})", "Archived Plans (${uiState.archivedPlans.size})"),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -183,8 +187,11 @@ fun PlansTabContent(
     val pendingDelete = uiState.pendingDeletePlan
     if (pendingDelete != null) {
         ConfirmDeleteDialog(
-            title = "Delete \"${pendingDelete.name}\"?",
-            message = "This permanently deletes the workout plan. All saved workout history from this plan will remain intact.",
+            title = tr("Hapus \"${pendingDelete.name}\"?", "Delete \"${pendingDelete.name}\"?"),
+            message = tr(
+                "Ini menghapus workout plan secara permanen. Seluruh histori latihan tersimpan dari plan ini tetap aman.",
+                "This permanently deletes the workout plan. All saved workout history from this plan will remain intact.",
+            ),
             onConfirm = onConfirmDeletePlan,
             onDismiss = onDismissDeletePlan,
         )
@@ -247,7 +254,7 @@ private fun WorkoutPlanCard(
                 Box {
                     IconButton(
                         onClick = { menuExpanded = true },
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(44.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,

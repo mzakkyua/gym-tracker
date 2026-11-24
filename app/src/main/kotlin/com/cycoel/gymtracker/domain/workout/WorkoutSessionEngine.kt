@@ -271,6 +271,7 @@ object WorkoutSessionEngine {
         setId: String,
         defaultRestDurationSeconds: Int,
         nowEpochMs: Long,
+        autoStartRestTimer: Boolean = true,
     ): EngineResult<Pair<ActiveWorkoutDraft, Boolean>> {
         if (draft.workoutState != WorkoutDraftState.ACTIVE) {
             return EngineResult.Error("Resume workout before completing sets.")
@@ -310,6 +311,12 @@ object WorkoutSessionEngine {
         }
         val updatedExercises = draft.exercises.toMutableList().apply {
             this[exIndex] = exercise.copy(sets = updatedSets)
+        }
+
+        if (!autoStartRestTimer) {
+            return EngineResult.Success(
+                draft.copy(exercises = updatedExercises, updatedAtEpochMs = nowEpochMs) to false,
+            )
         }
 
         val timerSeconds = draft.timerDurationSeconds
