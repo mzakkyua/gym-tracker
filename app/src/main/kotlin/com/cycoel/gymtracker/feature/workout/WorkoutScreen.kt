@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -63,6 +64,7 @@ fun WorkoutScreen(
     onEditPlan: (String) -> Unit,
     onStartPlan: (String) -> Unit,
     onResumeWorkout: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     plansViewModel: PlansViewModel = hiltViewModel(),
     exercisesViewModel: ExercisesViewModel = hiltViewModel(),
     categoriesViewModel: CategoriesViewModel = hiltViewModel(),
@@ -124,6 +126,12 @@ fun WorkoutScreen(
                                 },
                             )
                         }
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(
+                            imageVector = Icons.Default.Tune,
+                            contentDescription = "Settings",
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

@@ -11,6 +11,7 @@ import androidx.navigation.navArgument
 import com.cycoel.gymtracker.feature.analytics.AnalyticsScreen
 import com.cycoel.gymtracker.feature.calendar.CalendarScreen
 import com.cycoel.gymtracker.feature.dashboard.DashboardScreen
+import com.cycoel.gymtracker.feature.datamanagement.DataManagementScreen
 import com.cycoel.gymtracker.feature.history.HistoryScreen
 import com.cycoel.gymtracker.feature.history.detail.WorkoutDetailScreen
 import com.cycoel.gymtracker.feature.history.detail.WorkoutDetailViewModel
@@ -20,6 +21,7 @@ import com.cycoel.gymtracker.feature.plans.PlanBuilderViewModel
 import com.cycoel.gymtracker.feature.session.ActiveWorkoutScreen
 import com.cycoel.gymtracker.feature.session.AppSessionUiState
 import com.cycoel.gymtracker.feature.session.WorkoutSummaryScreen
+import com.cycoel.gymtracker.feature.settings.SettingsOverviewScreen
 import com.cycoel.gymtracker.feature.workout.WorkoutScreen
 
 object GymTrackerRoutes {
@@ -30,6 +32,8 @@ object GymTrackerRoutes {
     const val HISTORY_DETAIL_PATTERN = "history_detail/{${WorkoutDetailViewModel.ARG_SESSION_ID}}"
     const val HISTORY_EDIT_PATTERN = "history_edit/{${WorkoutDetailViewModel.ARG_SESSION_ID}}"
     const val CALENDAR = "calendar"
+    const val SETTINGS = "settings"
+    const val DATA_MANAGEMENT = "data_management"
 
     fun planBuilderEdit(planId: String): String = "plan_builder/$planId"
     fun historyDetail(sessionId: String): String = "history_detail/$sessionId"
@@ -70,6 +74,11 @@ fun GymTrackerNavGraph(
                 onOpenSessionDetail = { sessionId ->
                     navController.navigate(GymTrackerRoutes.historyDetail(sessionId))
                 },
+                onOpenSettingsClick = {
+                    navController.navigate(GymTrackerRoutes.SETTINGS) {
+                        launchSingleTop = true
+                    }
+                },
             )
         }
         composable(route = TopLevelDestination.WORKOUT.route) {
@@ -83,6 +92,11 @@ fun GymTrackerNavGraph(
                 },
                 onStartPlan = onStartWorkoutFromPlan,
                 onResumeWorkout = onResumeWorkout,
+                onOpenSettings = {
+                    navController.navigate(GymTrackerRoutes.SETTINGS) {
+                        launchSingleTop = true
+                    }
+                },
             )
         }
         composable(route = GymTrackerRoutes.PLAN_BUILDER_CREATE) {
@@ -203,6 +217,21 @@ fun GymTrackerNavGraph(
                 onOpenSessionDetail = { sessionId ->
                     navController.navigate(GymTrackerRoutes.historyDetail(sessionId))
                 },
+            )
+        }
+        composable(route = GymTrackerRoutes.SETTINGS) {
+            SettingsOverviewScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenDataManagement = {
+                    navController.navigate(GymTrackerRoutes.DATA_MANAGEMENT) {
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        composable(route = GymTrackerRoutes.DATA_MANAGEMENT) {
+            DataManagementScreen(
+                onNavigateBack = { navController.popBackStack() },
             )
         }
     }

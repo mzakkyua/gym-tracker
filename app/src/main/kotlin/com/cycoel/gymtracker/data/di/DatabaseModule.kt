@@ -8,6 +8,7 @@ import com.cycoel.gymtracker.core.time.ClockProvider
 import com.cycoel.gymtracker.core.time.SystemClockProvider
 import com.cycoel.gymtracker.data.local.dao.ActiveDraftDao
 import com.cycoel.gymtracker.data.local.dao.CategoryDao
+import com.cycoel.gymtracker.data.local.dao.DataManagementDao
 import com.cycoel.gymtracker.data.local.dao.ExerciseDao
 import com.cycoel.gymtracker.data.local.dao.PersonalRecordDao
 import com.cycoel.gymtracker.data.local.dao.WorkoutPlanDao
@@ -73,4 +74,8 @@ object DatabaseModule {
     @Provides
     fun providePersonalRecordDao(database: GymTrackerDatabase): PersonalRecordDao =
         database.personalRecordDao()
+
+    @Provides
+    fun provideDataManagementDao(database: GymTrackerDatabase): DataManagementDao =
+        database.dataManagementDao()
 }

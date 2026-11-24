@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
@@ -119,6 +120,9 @@ dependencies {
 
     // ── WorkManager ──────────────────────────────────────────────────────────
     implementation(libs.workmanager.ktx)
+
+    // ── Serialization ────────────────────────────────────────────────────────
+    implementation(libs.kotlinx.serialization.json)
 
     // ── Debug-only Compose tooling ───────────────────────────────────────────
     debugImplementation(libs.compose.ui.tooling)

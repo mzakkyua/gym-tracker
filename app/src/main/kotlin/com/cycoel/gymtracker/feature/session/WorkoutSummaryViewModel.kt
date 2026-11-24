@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cycoel.gymtracker.core.common.IdGenerator
 import com.cycoel.gymtracker.core.time.ClockProvider
+import com.cycoel.gymtracker.data.backup.AutoBackupOutcome
+import com.cycoel.gymtracker.data.backup.AutomaticBackupManager
 import com.cycoel.gymtracker.data.local.database.GymTrackerDatabase
 import com.cycoel.gymtracker.domain.model.PersonalRecordProjection
 import com.cycoel.gymtracker.domain.model.SessionExerciseStatus
@@ -35,7 +37,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class WorkoutSummaryViewModel @Inject constructor(
+class WorkoutSummaryViewModel(
     private val activeDraftRepository: ActiveDraftRepository,
     private val personalRecordRepository: PersonalRecordRepository,
     private val preferencesRepository: PreferencesRepository,
@@ -44,6 +46,29 @@ class WorkoutSummaryViewModel @Inject constructor(
     private val idGenerator: IdGenerator,
     private val clockProvider: ClockProvider,
 ) : ViewModel() {
+    private var automaticBackupManager: AutomaticBackupManager? = null
+
+    @Inject
+    constructor(
+        activeDraftRepository: ActiveDraftRepository,
+        personalRecordRepository: PersonalRecordRepository,
+        preferencesRepository: PreferencesRepository,
+        finalizeWorkoutSessionUseCase: FinalizeWorkoutSessionUseCase,
+        restTimerScheduler: RestTimerScheduler,
+        idGenerator: IdGenerator,
+        clockProvider: ClockProvider,
+        automaticBackupManager: AutomaticBackupManager,
+    ) : this(
+        activeDraftRepository = activeDraftRepository,
+        personalRecordRepository = personalRecordRepository,
+        preferencesRepository = preferencesRepository,
+        finalizeWorkoutSessionUseCase = finalizeWorkoutSessionUseCase,
+        restTimerScheduler = restTimerScheduler,
+        idGenerator = idGenerator,
+        clockProvider = clockProvider,
+    ) {
+        this.automaticBackupManager = automaticBackupManager
+    }
 
     private data class OverlayState(
         val isSaving: Boolean = false,
@@ -233,6 +258,19 @@ class WorkoutSummaryViewModel @Inject constructor(
                     savedResultFlow.value = result.value
                     expandedExerciseIdsFlow.value = defaultExpandedIds(result.value.session)
                     overlayFlow.update { it.copy(isSaving = false) }
+                    // PRD §5.15: Trigger automatic backup AFTER workout commit; failure never rolls back workout.
+                    automaticBackupManager?.let { backupManager ->
+                        viewModelScope.launch {
+                            val backupOutcome = backupManager.runAfterSaveBackup()
+                            if (backupOutcome is AutoBackupOutcome.Failure) {
+                                overlayFlow.update {
+                                    it.copy(
+                                        errorMessage = "Workout saved, but automatic backup failed (${backupOutcome.reason}). Retry scheduled.",
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
