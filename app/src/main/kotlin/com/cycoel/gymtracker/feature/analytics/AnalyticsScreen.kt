@@ -1,18 +1,1028 @@
 package com.cycoel.gymtracker.feature.analytics
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDateRangePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cycoel.gymtracker.core.ui.components.AnalyticsBarChartCard
+import com.cycoel.gymtracker.core.ui.components.CompactChip
+import com.cycoel.gymtracker.core.ui.components.EmptyStateCard
+import com.cycoel.gymtracker.core.ui.components.GymTrackerFilterChip
+import com.cycoel.gymtracker.core.ui.components.SessionLineChartCard
+import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
+import com.cycoel.gymtracker.domain.analytics.AnalyticsDateFilter
+import com.cycoel.gymtracker.domain.analytics.AnalyticsDateRangePreset
+import com.cycoel.gymtracker.domain.analytics.ExerciseProgressMetric
+import com.cycoel.gymtracker.domain.history.HistoryFilterOption
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 
-// Milestone 0 placeholder.
-// Milestone 5: implement Analytics (PRD §5.12 — Overall, Exercise Progress, Volume, PR).
+/**
+ * Progress Analytics screen matching Figma `3 · History, Calendar & Analytics.png` Screens 5 & 6
+ * (PRD §5.12, §5.13).
+ *
+ * Hosts 4 tabs: Overall, Progress (Exercise Progress), Volume, and Records (Personal Records).
+ * Supports a global date range filter with per-tab local overrides and tap-to-open Workout Detail.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AnalyticsScreen() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(text = "Analytics", style = MaterialTheme.typography.headlineMedium)
+fun AnalyticsScreen(
+    onOpenSessionDetail: (String) -> Unit = {},
+    viewModel: AnalyticsViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var showGlobalMenu by remember { mutableStateOf(false) }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = "Analytics",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
+                actions = {
+                    Box(modifier = Modifier.padding(end = 8.dp)) {
+                        GymTrackerFilterChip(
+                            selected = true,
+                            label = "Global: ${uiState.globalDateFilter.preset.shortLabel()}",
+                            onClick = { showGlobalMenu = true },
+                        )
+                        DropdownMenu(
+                            expanded = showGlobalMenu,
+                            onDismissRequest = { showGlobalMenu = false },
+                        ) {
+                            AnalyticsDateRangePreset.entries.forEach { preset ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = when (preset) {
+                                                AnalyticsDateRangePreset.D7 -> "Last 7 days"
+                                                AnalyticsDateRangePreset.D30 -> "Last 30 days"
+                                                AnalyticsDateRangePreset.M3 -> "Last 3 months"
+                                                AnalyticsDateRangePreset.M6 -> "Last 6 months"
+                                                AnalyticsDateRangePreset.Y1 -> "Last 1 year"
+                                                AnalyticsDateRangePreset.ALL_TIME -> "All Time"
+                                                AnalyticsDateRangePreset.CUSTOM -> "Custom Date Range..."
+                                            },
+                                        )
+                                    },
+                                    onClick = {
+                                        showGlobalMenu = false
+                                        viewModel.onSelectGlobalDatePreset(preset)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+            )
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            // 4-Tab Bar matching Figma Screens 5 & 6
+            val selectedTabIndex = AnalyticsTab.entries.indexOf(uiState.selectedTab)
+            TabRow(
+                selectedTabIndex = selectedTabIndex,
+                containerColor = MaterialTheme.colorScheme.background,
+                contentColor = MaterialTheme.colorScheme.primary,
+                indicator = { tabPositions ->
+                    TabRowDefaults.SecondaryIndicator(
+                        modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex]),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                },
+                divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outline) },
+            ) {
+                AnalyticsTab.entries.forEach { tab ->
+                    Tab(
+                        selected = uiState.selectedTab == tab,
+                        onClick = { viewModel.onSelectTab(tab) },
+                        text = {
+                            Text(
+                                text = tab.displayLabel(),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (uiState.selectedTab == tab) {
+                                    FontWeight.Bold
+                                } else {
+                                    FontWeight.Medium
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        selectedContentColor = MaterialTheme.colorScheme.primary,
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            when {
+                uiState.isLoading -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                }
+
+                uiState.totalSavedSessions == 0 -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        EmptyStateCard(
+                            icon = Icons.Default.Analytics,
+                            title = "No analytics yet",
+                            description = "Complete and save at least one workout to unlock statistics, progress charts, volume trends, and Personal Records.",
+                        )
+                    }
+                }
+
+                else -> {
+                    when (uiState.selectedTab) {
+                        AnalyticsTab.OVERALL -> OverallTabContent(
+                            uiState = uiState,
+                            onSelectDatePreset = viewModel::onSelectTabDatePreset,
+                            onResetLocalOverride = viewModel::onResetTabDateOverride,
+                        )
+                        AnalyticsTab.PROGRESS -> ExerciseProgressTabContent(
+                            uiState = uiState,
+                            onSelectExercise = viewModel::onSelectExercise,
+                            onSelectMetric = viewModel::onSelectMetric,
+                            onSelectDatePreset = viewModel::onSelectTabDatePreset,
+                            onResetLocalOverride = viewModel::onResetTabDateOverride,
+                            onOpenSessionDetail = onOpenSessionDetail,
+                        )
+                        AnalyticsTab.VOLUME -> VolumeTabContent(
+                            uiState = uiState,
+                            onSelectDatePreset = viewModel::onSelectTabDatePreset,
+                            onResetLocalOverride = viewModel::onResetTabDateOverride,
+                            onOpenSessionDetail = onOpenSessionDetail,
+                        )
+                        AnalyticsTab.RECORDS -> PersonalRecordsTabContent(
+                            uiState = uiState,
+                            onOpenPrDetail = viewModel::onOpenPrDetail,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // Custom Date Range Picker Dialog (PRD §5.12)
+    if (uiState.showCustomDatePicker) {
+        AnalyticsCustomDateRangeDialog(
+            currentFilter = uiState.activeTabDateFilter,
+            onApply = viewModel::onApplyCustomDateRange,
+            onDismiss = viewModel::onDismissCustomDatePicker,
+        )
+    }
+
+    // PR Detail & Progression History Bottom Sheet (PRD §5.13)
+    val prDetail = uiState.selectedPrDetail
+    if (prDetail != null) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = viewModel::onDismissPrDetail,
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            PrDetailSheetContent(
+                pr = prDetail,
+                onOpenSession = { sessionId ->
+                    viewModel.onDismissPrDetail()
+                    onOpenSessionDetail(sessionId)
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun DateRangeSelectorRow(
+    activeFilter: AnalyticsDateFilter,
+    hasLocalOverride: Boolean,
+    onSelectPreset: (AnalyticsDateRangePreset) -> Unit,
+    onResetOverride: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            items(AnalyticsDateRangePreset.entries, key = { it.name }) { preset ->
+                GymTrackerFilterChip(
+                    selected = activeFilter.preset == preset,
+                    label = preset.shortLabel(),
+                    onClick = { onSelectPreset(preset) },
+                )
+            }
+        }
+        if (hasLocalOverride) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Tab override: ${activeFilter.rangeSubtitle()}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                TextButton(
+                    onClick = onResetOverride,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                ) {
+                    Text("Use global", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverallTabContent(
+    uiState: AnalyticsUiState,
+    onSelectDatePreset: (AnalyticsDateRangePreset) -> Unit,
+    onResetLocalOverride: () -> Unit,
+) {
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item(key = "overall_date_row") {
+            DateRangeSelectorRow(
+                activeFilter = uiState.activeTabDateFilter,
+                hasLocalOverride = uiState.hasLocalDateOverride,
+                onSelectPreset = onSelectDatePreset,
+                onResetOverride = onResetLocalOverride,
+            )
+        }
+
+        item(key = "overall_kpis") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AnalyticsStatCard("Total Sessions", uiState.overallSessions.toString(), Modifier.weight(1f))
+                    AnalyticsStatCard("Total Exercises", uiState.overallExercises.toString(), Modifier.weight(1f))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AnalyticsStatCard("Total Sets", uiState.overallSets.toString(), Modifier.weight(1f))
+                    AnalyticsStatCard("Total Reps", uiState.overallReps, Modifier.weight(1f))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AnalyticsStatCard("Total Volume", uiState.overallVolume, Modifier.weight(1f))
+                    AnalyticsStatCard("Avg Duration", uiState.overallAvgDuration, Modifier.weight(1f))
+                }
+                AnalyticsStatCard(
+                    label = "Workout Frequency",
+                    value = uiState.overallFrequencySummary,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+
+        item(key = "overall_frequency_chart") {
+            AnalyticsBarChartCard(
+                title = "Workouts per week",
+                subtitle = uiState.activeTabDateFilter.rangeSubtitle(),
+                items = uiState.weeklyFrequencyBars,
+                emptyMessage = "No workouts recorded in this date range.",
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExerciseProgressTabContent(
+    uiState: AnalyticsUiState,
+    onSelectExercise: (String) -> Unit,
+    onSelectMetric: (ExerciseProgressMetric) -> Unit,
+    onSelectDatePreset: (AnalyticsDateRangePreset) -> Unit,
+    onResetLocalOverride: () -> Unit,
+    onOpenSessionDetail: (String) -> Unit,
+) {
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        // Exercise dropdown selector matching Figma Screen 5
+        item(key = "exercise_dropdown") {
+            ExerciseSelectorDropdown(
+                options = uiState.exerciseOptions,
+                selectedLabel = uiState.selectedExerciseName.ifBlank { "Select Exercise" },
+                onSelect = onSelectExercise,
+            )
+        }
+
+        // Metric pills (Weight | Reps | Volume | Duration) matching Figma Screen 5
+        item(key = "metric_selector") {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                items(ExerciseProgressMetric.entries, key = { it.name }) { metric ->
+                    GymTrackerFilterChip(
+                        selected = uiState.selectedMetric == metric,
+                        label = metric.displayLabel(),
+                        onClick = { onSelectMetric(metric) },
+                    )
+                }
+            }
+        }
+
+        // Date Range pills (7d | 30d | 3m | 6m | 1y | All | Custom)
+        item(key = "progress_date_row") {
+            DateRangeSelectorRow(
+                activeFilter = uiState.activeTabDateFilter,
+                hasLocalOverride = uiState.hasLocalDateOverride,
+                onSelectPreset = onSelectDatePreset,
+                onResetOverride = onResetLocalOverride,
+            )
+        }
+
+        // Interactive Canvas Line Chart (one point per session; tap point/callout -> Workout Detail)
+        item(key = "progress_line_chart") {
+            SessionLineChartCard(
+                title = uiState.progressChartTitle,
+                rangeLabel = uiState.activeTabDateFilter.rangeSubtitle(),
+                points = uiState.progressPoints,
+                emptyMessage = "No ${uiState.selectedMetric.displayLabel().lowercase()} data recorded for ${uiState.selectedExerciseName} in this range.",
+                onOpenPointDetail = onOpenSessionDetail,
+            )
+        }
+
+        // Comparison Cards matching Figma Screen 5 (Previous Session | Best in active range)
+        item(key = "comparison_cards") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ComparisonCard(
+                    title = "Previous Session",
+                    stat = uiState.previousSessionComparison,
+                    onClick = { uiState.previousSessionComparison.sessionId?.let(onOpenSessionDetail) },
+                    modifier = Modifier.weight(1f),
+                )
+                ComparisonCard(
+                    title = "Best (active range)",
+                    stat = uiState.bestInRangeComparison,
+                    onClick = { uiState.bestInRangeComparison.sessionId?.let(onOpenSessionDetail) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VolumeTabContent(
+    uiState: AnalyticsUiState,
+    onSelectDatePreset: (AnalyticsDateRangePreset) -> Unit,
+    onResetLocalOverride: () -> Unit,
+    onOpenSessionDetail: (String) -> Unit,
+) {
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item(key = "volume_date_row") {
+            DateRangeSelectorRow(
+                activeFilter = uiState.activeTabDateFilter,
+                hasLocalOverride = uiState.hasLocalDateOverride,
+                onSelectPreset = onSelectDatePreset,
+                onResetOverride = onResetLocalOverride,
+            )
+        }
+
+        item(key = "volume_kpis") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AnalyticsStatCard("Total Volume", uiState.volumeTotalFormatted, Modifier.weight(1f))
+                    AnalyticsStatCard("Avg / Session", uiState.volumeAvgPerSessionFormatted, Modifier.weight(1f))
+                }
+                ComparisonCard(
+                    title = "Highest Volume Session",
+                    stat = ComparisonStatUi(
+                        valueText = uiState.volumeHighestSessionValue,
+                        dateText = uiState.volumeHighestSessionSubtitle,
+                        sessionId = uiState.volumeHighestSessionId,
+                    ),
+                    onClick = { uiState.volumeHighestSessionId?.let(onOpenSessionDetail) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+
+        item(key = "volume_trend_chart") {
+            SessionLineChartCard(
+                title = "Volume per session",
+                rangeLabel = uiState.activeTabDateFilter.rangeSubtitle(),
+                points = uiState.volumeSessionPoints,
+                emptyMessage = "No volume-generating sets recorded in this date range.",
+                onOpenPointDetail = onOpenSessionDetail,
+            )
+        }
+
+        if (uiState.volumeExerciseBreakdown.isNotEmpty()) {
+            item(key = "volume_breakdown_card") {
+                val extendedColors = LocalGymTrackerColors.current
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = "Volume by Exercise",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        uiState.volumeExerciseBreakdown.forEach { rank ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = rank.displayName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "${rank.volumeFormatted} (${rank.sharePercentText})",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(extendedColors.surfaceAlt),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(rank.shareFraction.coerceIn(0.03f, 1f))
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(MaterialTheme.colorScheme.primary),
+                                    )
+                                }
+                                Text(
+                                    text = rank.sessionCountLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PersonalRecordsTabContent(
+    uiState: AnalyticsUiState,
+    onOpenPrDetail: (String) -> Unit,
+) {
+    val extendedColors = LocalGymTrackerColors.current
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item(key = "pr_caption") {
+            Text(
+                text = "PRs are calculated when workouts are saved and recalculated after History edits or deletions.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (uiState.prGroups.isEmpty()) {
+            item(key = "pr_empty") {
+                EmptyStateCard(
+                    icon = Icons.Default.EmojiEvents,
+                    title = "No Personal Records yet",
+                    description = "Log sets with weight, reps, volume, or duration to build your Personal Records.",
+                )
+            }
+        } else {
+            items(uiState.prGroups, key = { it.exerciseId }) { group ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = group.exerciseDisplayName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        group.records.forEach { record ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onOpenPrDetail(record.id) }
+                                    .padding(vertical = 6.dp, horizontal = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.EmojiEvents,
+                                    contentDescription = null,
+                                    tint = extendedColors.prGold,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = record.recordLabel,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (record.isNew) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    CompactChip(
+                                        text = "New",
+                                        containerColor = extendedColors.prContainer,
+                                        contentColor = extendedColors.prGold,
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = record.valueText,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = record.dateText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrDetailSheetContent(
+    pr: PersonalRecordRowUi,
+    onOpenSession: (String) -> Unit,
+) {
+    val extendedColors = LocalGymTrackerColors.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Default.EmojiEvents,
+                contentDescription = null,
+                tint = extendedColors.prGold,
+                modifier = Modifier.size(24.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = pr.exerciseDisplayName,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = pr.recordLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            color = extendedColors.prContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(1.dp, extendedColors.prGold),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = pr.valueText,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "${pr.fullDateText} · ${pr.sourcePlanName}",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = pr.contextSummary,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        Button(
+            onClick = { onOpenSession(pr.sourceSessionId) },
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("View Workout Detail")
+        }
+
+        Text(
+            text = "Progression History (${pr.progressionHistory.size})",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 260.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(pr.progressionHistory, key = { "${it.sessionId}_${it.valueText}" }) { entry ->
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenSession(entry.sessionId) },
+                    shape = MaterialTheme.shapes.small,
+                    color = extendedColors.surfaceAlt,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = entry.valueText,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                if (!entry.deltaText.isNullOrBlank()) {
+                                    CompactChip(
+                                        text = entry.deltaText,
+                                        containerColor = extendedColors.successContainer,
+                                        contentColor = extendedColors.success,
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "${entry.dateText} · ${entry.planName}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = entry.contextSummary,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Default.ChevronRight,
+                            contentDescription = "Open workout",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun ExerciseSelectorDropdown(
+    options: List<HistoryFilterOption>,
+    selectedLabel: String,
+    onSelect: (String) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = options.isNotEmpty()) { expanded = true },
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = selectedLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = "Select exercise",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.fillMaxWidth(0.9f),
+        ) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label) },
+                    onClick = {
+                        expanded = false
+                        onSelect(option.key)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnalyticsStatCard(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ComparisonCard(
+    title: String,
+    stat: ComparisonStatUi,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier.then(
+            if (stat.sessionId != null) Modifier.clickable(onClick = onClick) else Modifier,
+        ),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stat.valueText,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = stat.dateText,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AnalyticsCustomDateRangeDialog(
+    currentFilter: AnalyticsDateFilter,
+    onApply: (LocalDate?, LocalDate?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val startMs = currentFilter.customStart?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
+    val endMs = currentFilter.customEnd?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
+    val state = rememberDateRangePickerState(
+        initialSelectedStartDateMillis = startMs,
+        initialSelectedEndDateMillis = endMs,
+    )
+
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            Button(
+                onClick = {
+                    val start = state.selectedStartDateMillis?.let {
+                        Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                    }
+                    val end = state.selectedEndDateMillis?.let {
+                        Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                    } ?: start
+                    onApply(start, end)
+                },
+                shape = MaterialTheme.shapes.large,
+            ) {
+                Text("Apply")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    ) {
+        DateRangePicker(
+            state = state,
+            title = {
+                Text(
+                    text = "Custom Date Range",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp),
+                )
+            },
+            modifier = Modifier.height(460.dp),
+        )
     }
 }

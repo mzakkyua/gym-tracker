@@ -67,6 +67,9 @@ fun GymTrackerNavGraph(
                         launchSingleTop = true
                     }
                 },
+                onOpenSessionDetail = { sessionId ->
+                    navController.navigate(GymTrackerRoutes.historyDetail(sessionId))
+                },
             )
         }
         composable(route = TopLevelDestination.WORKOUT.route) {
@@ -196,7 +199,11 @@ fun GymTrackerNavGraph(
             )
         }
         composable(route = TopLevelDestination.ANALYTICS.route) {
-            AnalyticsScreen()
+            AnalyticsScreen(
+                onOpenSessionDetail = { sessionId ->
+                    navController.navigate(GymTrackerRoutes.historyDetail(sessionId))
+                },
+            )
         }
     }
 }
