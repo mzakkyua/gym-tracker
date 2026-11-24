@@ -43,27 +43,13 @@ class RestTimerBootReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val draft = activeDraftRepository.getActiveDraft() ?: return@launch
-                if (draft.workoutState != WorkoutDraftState.ACTIVE ||
-                    draft.timerStatus != RestTimerStatus.RUNNING
-                ) {
-                    return@launch
-                }
-
-                val dueAt = draft.timerDueAtEpochMs ?: return@launch
-                val now = clockProvider.nowEpochMs()
-                if (dueAt > now) {
-                    restTimerScheduler.schedule(dueAt)
-                } else {
-                    val finished = WorkoutSessionEngine.markTimerFinishedIfDue(draft, now)
-                    activeDraftRepository.saveDraft(finished)
-                    val prefs = preferencesRepository.preferences.first()
-                    RestTimerNotificationHelper.showRestTimerFinishedNotification(
-                        context = appContext,
-                        planName = draft.planNameSnapshot,
-                        preferences = prefs,
-                    )
-                }
+                recoverAfterBoot(
+                    appContext = appContext,
+                    activeDraftRepository = activeDraftRepository,
+                    preferencesRepository = preferencesRepository,
+                    restTimerScheduler = restTimerScheduler,
+                    clockProvider = clockProvider,
+                )
             } catch (e: Exception) {
                 Log.e(TAG, "Failed restoring rest timer after boot", e)
             } finally {
@@ -74,5 +60,35 @@ class RestTimerBootReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "RestTimerBootReceiver"
+
+        internal suspend fun recoverAfterBoot(
+            appContext: Context,
+            activeDraftRepository: ActiveDraftRepository,
+            preferencesRepository: PreferencesRepository,
+            restTimerScheduler: RestTimerScheduler,
+            clockProvider: ClockProvider,
+        ) {
+            val draft = activeDraftRepository.getActiveDraft() ?: return
+            if (draft.workoutState != WorkoutDraftState.ACTIVE ||
+                draft.timerStatus != RestTimerStatus.RUNNING
+            ) {
+                return
+            }
+
+            val dueAt = draft.timerDueAtEpochMs ?: return
+            val now = clockProvider.nowEpochMs()
+            if (dueAt > now) {
+                restTimerScheduler.schedule(dueAt)
+            } else {
+                val finished = WorkoutSessionEngine.markTimerFinishedIfDue(draft, now)
+                activeDraftRepository.saveDraft(finished)
+                val prefs = preferencesRepository.preferences.first()
+                RestTimerNotificationHelper.showRestTimerFinishedNotification(
+                    context = appContext,
+                    planName = draft.planNameSnapshot,
+                    preferences = prefs,
+                )
+            }
+        }
     }
 }
