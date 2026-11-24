@@ -9,8 +9,12 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.cycoel.gymtracker.feature.analytics.AnalyticsScreen
+import com.cycoel.gymtracker.feature.calendar.CalendarScreen
 import com.cycoel.gymtracker.feature.dashboard.DashboardScreen
 import com.cycoel.gymtracker.feature.history.HistoryScreen
+import com.cycoel.gymtracker.feature.history.detail.WorkoutDetailScreen
+import com.cycoel.gymtracker.feature.history.detail.WorkoutDetailViewModel
+import com.cycoel.gymtracker.feature.history.edit.EditWorkoutScreen
 import com.cycoel.gymtracker.feature.plans.PlanBuilderScreen
 import com.cycoel.gymtracker.feature.plans.PlanBuilderViewModel
 import com.cycoel.gymtracker.feature.session.ActiveWorkoutScreen
@@ -23,8 +27,13 @@ object GymTrackerRoutes {
     const val PLAN_BUILDER_EDIT_PATTERN = "plan_builder/{${PlanBuilderViewModel.ARG_PLAN_ID}}"
     const val ACTIVE_WORKOUT = "active_workout"
     const val WORKOUT_SUMMARY = "workout_summary"
+    const val HISTORY_DETAIL_PATTERN = "history_detail/{${WorkoutDetailViewModel.ARG_SESSION_ID}}"
+    const val HISTORY_EDIT_PATTERN = "history_edit/{${WorkoutDetailViewModel.ARG_SESSION_ID}}"
+    const val CALENDAR = "calendar"
 
     fun planBuilderEdit(planId: String): String = "plan_builder/$planId"
+    fun historyDetail(sessionId: String): String = "history_detail/$sessionId"
+    fun historyEdit(sessionId: String): String = "history_edit/$sessionId"
 }
 
 @Composable
@@ -53,6 +62,11 @@ fun GymTrackerNavGraph(
                     }
                 },
                 onResumeWorkoutClick = onResumeWorkout,
+                onOpenCalendarClick = {
+                    navController.navigate(GymTrackerRoutes.CALENDAR) {
+                        launchSingleTop = true
+                    }
+                },
             )
         }
         composable(route = TopLevelDestination.WORKOUT.route) {
@@ -132,7 +146,54 @@ fun GymTrackerNavGraph(
             )
         }
         composable(route = TopLevelDestination.HISTORY.route) {
-            HistoryScreen()
+            HistoryScreen(
+                onOpenSessionDetail = { sessionId ->
+                    navController.navigate(GymTrackerRoutes.historyDetail(sessionId))
+                },
+                onEditSession = { sessionId ->
+                    navController.navigate(GymTrackerRoutes.historyEdit(sessionId))
+                },
+                onOpenCalendar = {
+                    navController.navigate(GymTrackerRoutes.CALENDAR) {
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        composable(
+            route = GymTrackerRoutes.HISTORY_DETAIL_PATTERN,
+            arguments = listOf(
+                navArgument(WorkoutDetailViewModel.ARG_SESSION_ID) {
+                    type = NavType.StringType
+                },
+            ),
+        ) {
+            WorkoutDetailScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onEditWorkout = { sessionId ->
+                    navController.navigate(GymTrackerRoutes.historyEdit(sessionId))
+                },
+            )
+        }
+        composable(
+            route = GymTrackerRoutes.HISTORY_EDIT_PATTERN,
+            arguments = listOf(
+                navArgument(WorkoutDetailViewModel.ARG_SESSION_ID) {
+                    type = NavType.StringType
+                },
+            ),
+        ) {
+            EditWorkoutScreen(
+                onNavigateBack = { navController.popBackStack() },
+            )
+        }
+        composable(route = GymTrackerRoutes.CALENDAR) {
+            CalendarScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenSessionDetail = { sessionId ->
+                    navController.navigate(GymTrackerRoutes.historyDetail(sessionId))
+                },
+            )
         }
         composable(route = TopLevelDestination.ANALYTICS.route) {
             AnalyticsScreen()

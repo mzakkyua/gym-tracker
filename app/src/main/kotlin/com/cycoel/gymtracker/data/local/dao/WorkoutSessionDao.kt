@@ -21,6 +21,10 @@ interface WorkoutSessionDao {
     fun observeAllWithDetails(): Flow<List<WorkoutSessionWithDetails>>
 
     @Transaction
+    @Query("SELECT * FROM workout_sessions ORDER BY started_at_epoch_ms ASC, saved_at_epoch_ms ASC, id ASC")
+    suspend fun getAllWithDetails(): List<WorkoutSessionWithDetails>
+
+    @Transaction
     @Query("SELECT * FROM workout_sessions WHERE id = :sessionId LIMIT 1")
     fun observeWithDetailsById(sessionId: String): Flow<WorkoutSessionWithDetails?>
 

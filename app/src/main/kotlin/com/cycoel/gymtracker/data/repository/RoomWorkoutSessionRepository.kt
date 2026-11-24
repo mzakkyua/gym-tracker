@@ -17,6 +17,9 @@ class RoomWorkoutSessionRepository @Inject constructor(
     override fun observeAll(): Flow<List<WorkoutSession>> =
         workoutSessionDao.observeAllWithDetails().map { list -> list.map { it.toDomain() } }
 
+    override suspend fun getAll(): List<WorkoutSession> =
+        workoutSessionDao.getAllWithDetails().map { it.toDomain() }
+
     override fun observeById(sessionId: String): Flow<WorkoutSession?> =
         workoutSessionDao.observeWithDetailsById(sessionId).map { it?.toDomain() }
 

@@ -42,6 +42,31 @@ data class PersonalRecordEvaluationResult(
 )
 
 /**
+ * Represents a Personal Record broken during a specific historical workout session.
+ * Derived deterministically via chronological sweep (PRD §5.13) without extra schema tables.
+ */
+data class SessionPrHighlight(
+    val sessionId: String,
+    val sessionExerciseId: String,
+    val exerciseId: String,
+    val recordType: PersonalRecordType,
+    val valueCanonical: Long,
+    val sourceSetId: String?,
+) {
+    fun badgeLabel(): String = when (recordType) {
+        PersonalRecordType.MAX_WEIGHT -> "PR Max Weight"
+        PersonalRecordType.MAX_REPS -> "PR Max Reps"
+        PersonalRecordType.MAX_VOLUME -> "PR Max Volume"
+        PersonalRecordType.MAX_DURATION -> "PR Max Duration"
+    }
+}
+
+data class PersonalRecordRebuildResult(
+    val projectionsByExercise: Map<String, List<PersonalRecordProjection>>,
+    val highlightsBySession: Map<String, List<SessionPrHighlight>>,
+)
+
+/**
  * Pure domain Personal Record calculator (PRD §5.13; TA §4.10, §6).
  *
  * Rules:
@@ -104,6 +129,85 @@ object PersonalRecordCalculator {
             newRecords = newRecords,
             updatedProjections = updatedProjections,
         )
+    }
+
+    /**
+     * Deterministically rebuilds all Personal Record projections (and per-session PR highlights)
+     * from the full set of saved [sessions] (PRD §5.13; TA §4.10, §6).
+     *
+     * Sessions are swept chronologically (`startedAtEpochMs ASC, savedAtEpochMs ASC, id ASC`)
+     * so ties strictly preserve the oldest valid source record.
+     */
+    fun rebuildAll(
+        sessions: List<WorkoutSession>,
+        idGenerator: IdGenerator,
+        targetExerciseIds: Set<String>? = null,
+    ): PersonalRecordRebuildResult {
+        val chronological = sessions.sortedWith(
+            compareBy<WorkoutSession> { it.startedAtEpochMs }
+                .thenBy { it.savedAtEpochMs }
+                .thenBy { it.id },
+        )
+
+        val currentBestByKey = LinkedHashMap<Pair<String, PersonalRecordType>, PersonalRecordProjection>()
+        val highlightsBySession = LinkedHashMap<String, MutableList<SessionPrHighlight>>()
+
+        for (session in chronological) {
+            val exercises = session.exercises
+                .sortedBy { it.position }
+                .filter { ex ->
+                    val exId = ex.exerciseId ?: return@filter false
+                    ex.sets.isNotEmpty() && (targetExerciseIds == null || exId in targetExerciseIds)
+                }
+
+            for (sessionExercise in exercises) {
+                val exerciseId = sessionExercise.exerciseId ?: continue
+                val candidates = extractCandidates(session, sessionExercise)
+                for (candidate in candidates) {
+                    val key = exerciseId to candidate.recordType
+                    val existing = currentBestByKey[key]
+                    if (existing == null || candidate.valueCanonical > existing.valueCanonical) {
+                        currentBestByKey[key] = PersonalRecordProjection(
+                            id = existing?.id ?: idGenerator.nextId(),
+                            exerciseId = exerciseId,
+                            recordType = candidate.recordType,
+                            valueCanonical = candidate.valueCanonical,
+                            sourceSessionId = session.id,
+                            sourceSessionExerciseId = sessionExercise.id,
+                            sourceSetId = candidate.sourceSetId,
+                            achievedAtEpochMs = session.startedAtEpochMs,
+                        )
+                        highlightsBySession.getOrPut(session.id) { mutableListOf() } += SessionPrHighlight(
+                            sessionId = session.id,
+                            sessionExerciseId = sessionExercise.id,
+                            exerciseId = exerciseId,
+                            recordType = candidate.recordType,
+                            valueCanonical = candidate.valueCanonical,
+                            sourceSetId = candidate.sourceSetId,
+                        )
+                    }
+                }
+            }
+        }
+
+        val projectionsByExercise = currentBestByKey.values.groupBy { it.exerciseId }
+        return PersonalRecordRebuildResult(
+            projectionsByExercise = projectionsByExercise,
+            highlightsBySession = highlightsBySession,
+        )
+    }
+
+    /**
+     * Read-only helper that computes chronological PR highlights per session for History & Detail badges.
+     */
+    fun computeHighlightsBySession(
+        sessions: List<WorkoutSession>,
+    ): Map<String, List<SessionPrHighlight>> {
+        val dummyIdGen = object : IdGenerator {
+            private var seq = 0
+            override fun nextId(): String = "hl_${++seq}"
+        }
+        return rebuildAll(sessions = sessions, idGenerator = dummyIdGen).highlightsBySession
     }
 
     private data class CandidateRecord(

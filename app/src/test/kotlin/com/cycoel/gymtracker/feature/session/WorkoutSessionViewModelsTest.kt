@@ -90,6 +90,7 @@ class WorkoutSessionViewModelsTest {
     private class FakeSessionRepo : WorkoutSessionRepository {
         val sessions = MutableStateFlow<List<WorkoutSession>>(emptyList())
         override fun observeAll(): Flow<List<WorkoutSession>> = sessions
+        override suspend fun getAll(): List<WorkoutSession> = sessions.value
         override fun observeById(sessionId: String): Flow<WorkoutSession?> =
             sessions.map { list -> list.firstOrNull { it.id == sessionId } }
         override suspend fun getById(sessionId: String): WorkoutSession? =

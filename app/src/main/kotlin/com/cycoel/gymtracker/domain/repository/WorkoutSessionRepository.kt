@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 
 interface WorkoutSessionRepository {
     fun observeAll(): Flow<List<WorkoutSession>>
+    suspend fun getAll(): List<WorkoutSession>
     fun observeById(sessionId: String): Flow<WorkoutSession?>
     suspend fun getById(sessionId: String): WorkoutSession?
 
