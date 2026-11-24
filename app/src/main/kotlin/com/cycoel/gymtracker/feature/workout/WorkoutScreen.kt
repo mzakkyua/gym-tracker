@@ -43,6 +43,7 @@ import com.cycoel.gymtracker.feature.exercises.ExercisesTabContent
 import com.cycoel.gymtracker.feature.exercises.ExercisesViewModel
 import com.cycoel.gymtracker.feature.plans.PlansTabContent
 import com.cycoel.gymtracker.feature.plans.PlansViewModel
+import com.cycoel.gymtracker.feature.session.AppSessionUiState
 
 private enum class WorkoutMasterDataTab(val label: String) {
     PLANS("Plans"),
@@ -57,8 +58,11 @@ private enum class WorkoutMasterDataTab(val label: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkoutScreen(
+    sessionState: AppSessionUiState,
     onCreatePlan: () -> Unit,
     onEditPlan: (String) -> Unit,
+    onStartPlan: (String) -> Unit,
+    onResumeWorkout: () -> Unit,
     plansViewModel: PlansViewModel = hiltViewModel(),
     exercisesViewModel: ExercisesViewModel = hiltViewModel(),
     categoriesViewModel: CategoriesViewModel = hiltViewModel(),
@@ -207,8 +211,11 @@ fun WorkoutScreen(
                 WorkoutMasterDataTab.PLANS -> {
                     PlansTabContent(
                         uiState = plansState,
+                        activeDraftPlanName = if (sessionState.hasDraft) sessionState.draftPlanName else null,
                         onCreatePlan = onCreatePlan,
                         onEditPlan = onEditPlan,
+                        onStartPlan = onStartPlan,
+                        onResumeWorkout = onResumeWorkout,
                         onArchivePlan = plansViewModel::onArchivePlan,
                         onRestorePlan = plansViewModel::onRestorePlan,
                         onRequestDeletePlan = plansViewModel::onRequestDeletePlan,

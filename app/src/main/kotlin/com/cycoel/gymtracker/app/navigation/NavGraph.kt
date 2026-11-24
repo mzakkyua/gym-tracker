@@ -2,6 +2,7 @@ package com.cycoel.gymtracker.app.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -12,11 +13,16 @@ import com.cycoel.gymtracker.feature.dashboard.DashboardScreen
 import com.cycoel.gymtracker.feature.history.HistoryScreen
 import com.cycoel.gymtracker.feature.plans.PlanBuilderScreen
 import com.cycoel.gymtracker.feature.plans.PlanBuilderViewModel
+import com.cycoel.gymtracker.feature.session.ActiveWorkoutScreen
+import com.cycoel.gymtracker.feature.session.AppSessionUiState
+import com.cycoel.gymtracker.feature.session.WorkoutSummaryScreen
 import com.cycoel.gymtracker.feature.workout.WorkoutScreen
 
 object GymTrackerRoutes {
     const val PLAN_BUILDER_CREATE = "plan_builder"
     const val PLAN_BUILDER_EDIT_PATTERN = "plan_builder/{${PlanBuilderViewModel.ARG_PLAN_ID}}"
+    const val ACTIVE_WORKOUT = "active_workout"
+    const val WORKOUT_SUMMARY = "workout_summary"
 
     fun planBuilderEdit(planId: String): String = "plan_builder/$planId"
 }
@@ -24,6 +30,9 @@ object GymTrackerRoutes {
 @Composable
 fun GymTrackerNavGraph(
     navController: NavHostController,
+    sessionState: AppSessionUiState,
+    onStartWorkoutFromPlan: (String) -> Unit,
+    onResumeWorkout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     NavHost(
@@ -32,16 +41,31 @@ fun GymTrackerNavGraph(
         modifier = modifier,
     ) {
         composable(route = TopLevelDestination.DASHBOARD.route) {
-            DashboardScreen()
+            DashboardScreen(
+                sessionState = sessionState,
+                onStartWorkoutClick = {
+                    navController.navigate(TopLevelDestination.WORKOUT.route) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                onResumeWorkoutClick = onResumeWorkout,
+            )
         }
         composable(route = TopLevelDestination.WORKOUT.route) {
             WorkoutScreen(
+                sessionState = sessionState,
                 onCreatePlan = {
                     navController.navigate(GymTrackerRoutes.PLAN_BUILDER_CREATE)
                 },
                 onEditPlan = { planId ->
                     navController.navigate(GymTrackerRoutes.planBuilderEdit(planId))
                 },
+                onStartPlan = onStartWorkoutFromPlan,
+                onResumeWorkout = onResumeWorkout,
             )
         }
         composable(route = GymTrackerRoutes.PLAN_BUILDER_CREATE) {
@@ -59,6 +83,52 @@ fun GymTrackerNavGraph(
         ) {
             PlanBuilderScreen(
                 onNavigateBack = { navController.popBackStack() },
+            )
+        }
+        composable(route = GymTrackerRoutes.ACTIVE_WORKOUT) {
+            ActiveWorkoutScreen(
+                onNavigateToSummary = {
+                    navController.navigate(GymTrackerRoutes.WORKOUT_SUMMARY) {
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateAfterDiscard = {
+                    navController.navigate(TopLevelDestination.WORKOUT.route) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            inclusive = false
+                        }
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        composable(route = GymTrackerRoutes.WORKOUT_SUMMARY) {
+            WorkoutSummaryScreen(
+                onBackToEdit = { navController.popBackStack() },
+                onGoToDashboard = {
+                    navController.navigate(TopLevelDestination.DASHBOARD.route) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            inclusive = false
+                        }
+                        launchSingleTop = true
+                    }
+                },
+                onViewHistory = {
+                    navController.navigate(TopLevelDestination.HISTORY.route) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            inclusive = false
+                        }
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateAfterDiscard = {
+                    navController.navigate(TopLevelDestination.WORKOUT.route) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            inclusive = false
+                        }
+                        launchSingleTop = true
+                    }
+                },
             )
         }
         composable(route = TopLevelDestination.HISTORY.route) {

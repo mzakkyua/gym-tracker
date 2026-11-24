@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import androidx.room.Update
 import com.cycoel.gymtracker.data.local.entity.WorkoutSessionEntity
 import com.cycoel.gymtracker.data.local.entity.WorkoutSessionExerciseEntity
+import com.cycoel.gymtracker.data.local.entity.WorkoutSessionExerciseWithSets
 import com.cycoel.gymtracker.data.local.entity.WorkoutSessionWithDetails
 import com.cycoel.gymtracker.data.local.entity.WorkoutSetEntity
 import kotlinx.coroutines.flow.Flow
@@ -47,4 +48,18 @@ interface WorkoutSessionDao {
 
     @Query("DELETE FROM workout_sessions WHERE id = :sessionId")
     suspend fun deleteSessionById(sessionId: String)
+
+    @Transaction
+    @Query(
+        """
+        SELECT wse.* FROM workout_session_exercises wse
+        INNER JOIN workout_sessions ws ON ws.id = wse.session_id
+        WHERE wse.exercise_id IN (:exerciseIds)
+          AND wse.status = 'COMPLETED'
+        ORDER BY ws.started_at_epoch_ms DESC, ws.saved_at_epoch_ms DESC
+        """,
+    )
+    suspend fun getCompletedExerciseHistoryByExerciseIds(
+        exerciseIds: List<String>,
+    ): List<WorkoutSessionExerciseWithSets>
 }

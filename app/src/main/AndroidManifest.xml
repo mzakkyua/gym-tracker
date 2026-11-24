@@ -2,16 +2,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-        PERMISSIONS — Milestone 0
-        ─────────────────────────
+        PERMISSIONS — Milestones 0–3
+        ────────────────────────────
         Intentionally minimal. No INTERNET permission (PRD §6, HANDOFF §3).
-
-        Permissions added in future milestones:
-          Milestone 3 (Rest Timer):  SCHEDULE_EXACT_ALARM, POST_NOTIFICATIONS,
-                                     RECEIVE_BOOT_COMPLETED, VIBRATE, FOREGROUND_SERVICE (if needed)
-          Milestone 6 (Backup):      No extra permissions needed — Storage Access Framework
-                                     uses document picker intent, no WRITE_EXTERNAL_STORAGE.
+        Milestone 3 Rest Timer: exact alarm (with graceful inexact fallback),
+        notifications (API 33+ runtime), boot recovery, and vibration.
     -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:name=".GymTrackerApplication"
@@ -35,6 +35,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".platform.alarm.RestTimerAlarmReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".platform.boot.RestTimerBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
     </application>
 

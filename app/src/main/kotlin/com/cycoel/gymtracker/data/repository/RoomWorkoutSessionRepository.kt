@@ -3,6 +3,7 @@ package com.cycoel.gymtracker.data.repository
 import com.cycoel.gymtracker.data.local.dao.WorkoutSessionDao
 import com.cycoel.gymtracker.data.local.database.DatabaseTransactionRunner
 import com.cycoel.gymtracker.domain.model.WorkoutSession
+import com.cycoel.gymtracker.domain.model.WorkoutSessionExercise
 import com.cycoel.gymtracker.domain.repository.WorkoutSessionRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +22,23 @@ class RoomWorkoutSessionRepository @Inject constructor(
 
     override suspend fun getById(sessionId: String): WorkoutSession? =
         workoutSessionDao.getWithDetailsById(sessionId)?.toDomain()
+
+    override suspend fun getPreviousPerformanceByExerciseIds(
+        exerciseIds: List<String>,
+    ): Map<String, WorkoutSessionExercise> {
+        val distinctIds = exerciseIds.distinct()
+        if (distinctIds.isEmpty()) return emptyMap()
+        val history = workoutSessionDao.getCompletedExerciseHistoryByExerciseIds(distinctIds)
+        val result = LinkedHashMap<String, WorkoutSessionExercise>()
+        for (item in history) {
+            val exId = item.sessionExercise.exerciseId ?: continue
+            if (exId in result) continue
+            if (item.sets.isNotEmpty()) {
+                result[exId] = item.toDomain()
+            }
+        }
+        return result
+    }
 
     override suspend fun saveSession(session: WorkoutSession) {
         transactionRunner.runInTransaction {

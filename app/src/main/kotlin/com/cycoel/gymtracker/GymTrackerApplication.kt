@@ -1,6 +1,7 @@
 package com.cycoel.gymtracker
 
 import android.app.Application
+import com.cycoel.gymtracker.platform.notification.RestTimerNotificationHelper
 import dagger.hilt.android.HiltAndroidApp
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -10,4 +11,9 @@ import dagger.hilt.android.HiltAndroidApp
 // component. All Hilt-injected dependencies are rooted here.
 // ─────────────────────────────────────────────────────────────────────────────
 @HiltAndroidApp
-class GymTrackerApplication : Application()
+class GymTrackerApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        RestTimerNotificationHelper.ensureChannels(this)
+    }
+}

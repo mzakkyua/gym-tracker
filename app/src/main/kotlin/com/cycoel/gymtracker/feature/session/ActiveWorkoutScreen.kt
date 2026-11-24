@@ -1,0 +1,1603 @@
+package com.cycoel.gymtracker.feature.session
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cycoel.gymtracker.core.ui.components.ExerciseTypeChip
+import com.cycoel.gymtracker.core.ui.components.GymTrackerFilterChip
+import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
+import com.cycoel.gymtracker.domain.model.BodyweightMode
+import com.cycoel.gymtracker.domain.model.ExerciseType
+import com.cycoel.gymtracker.domain.model.RestTimerStatus
+import com.cycoel.gymtracker.domain.model.WeightUnit
+import com.cycoel.gymtracker.domain.workout.DurationParseResult
+import com.cycoel.gymtracker.domain.workout.SetInputValidator
+import com.cycoel.gymtracker.domain.workout.WorkoutSessionEngine
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ActiveWorkoutScreen(
+    onNavigateToSummary: () -> Unit,
+    onNavigateAfterDiscard: () -> Unit,
+    viewModel: ActiveWorkoutViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {
+        viewModel.onRefreshPermissions()
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.onRefreshPermissions()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { event ->
+            when (event) {
+                ActiveWorkoutEvent.NavigateToSummary -> onNavigateToSummary()
+                ActiveWorkoutEvent.NavigateAfterDiscard -> onNavigateAfterDiscard()
+                ActiveWorkoutEvent.RequestNotificationPermission -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(uiState.userMessage, uiState.errorMessage, uiState.canUndoDeleteSet) {
+        val message = uiState.errorMessage ?: uiState.userMessage ?: return@LaunchedEffect
+        val actionLabel = if (uiState.errorMessage == null && uiState.canUndoDeleteSet) "Undo" else null
+        val result = snackbarHostState.showSnackbar(
+            message = message,
+            actionLabel = actionLabel,
+            duration = SnackbarDuration.Short,
+        )
+        if (result == SnackbarResult.ActionPerformed && uiState.canUndoDeleteSet) {
+            viewModel.onUndoDeleteSet()
+        } else if (actionLabel != null) {
+            viewModel.onClearUndoDeleteSet()
+        }
+        viewModel.onConsumeMessages()
+    }
+
+    // PRD §4.1: Active workout locks navigation; back press asks to pause before leaving.
+    BackHandler(enabled = uiState.isActive) {
+        viewModel.onRequestPauseToLeave()
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            if (uiState.hasDraft) {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = uiState.planName,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    actions = {
+                        if (uiState.isActive) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.padding(end = 4.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Timer,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                    Text(
+                                        text = SetInputValidator.formatElapsedDuration(uiState.activeDurationSeconds),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                            IconButton(onClick = viewModel::onPauseWorkout) {
+                                Icon(
+                                    imageVector = Icons.Default.Pause,
+                                    contentDescription = "Pause Workout",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                            TextButton(onClick = viewModel::onRequestFinish) {
+                                Text(
+                                    text = "Finish",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        } else {
+                            IconButton(onClick = viewModel::onRequestDiscard) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = "Discard Workout",
+                                    tint = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                    ),
+                )
+            }
+        },
+        bottomBar = {
+            if (uiState.isActive) {
+                RestTimerPinnedBar(
+                    timer = uiState.restTimer,
+                    onOpenSheet = viewModel::onOpenRestTimerSheet,
+                    onStart = { viewModel.onStartRestTimerManual() },
+                    onPause = viewModel::onPauseRestTimer,
+                    onResume = viewModel::onResumeRestTimer,
+                    onSkip = viewModel::onSkipRestTimer,
+                    onReset = viewModel::onResetRestTimer,
+                )
+            }
+        },
+    ) { innerPadding ->
+        when {
+            uiState.isLoading -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+            !uiState.hasDraft -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "No active workout",
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(
+                            onClick = onNavigateAfterDiscard,
+                            shape = MaterialTheme.shapes.large,
+                        ) {
+                            Text("Back to Plans")
+                        }
+                    }
+                }
+            }
+            uiState.isPaused -> {
+                PausedWorkoutContent(
+                    uiState = uiState,
+                    onResumeWorkout = viewModel::onResumeWorkout,
+                    onRequestDiscard = viewModel::onRequestDiscard,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                )
+            }
+            else -> {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(uiState.exercises, key = { it.id }) { exercise ->
+                        ActiveExerciseCard(
+                            exercise = exercise,
+                            weightUnit = uiState.weightUnit,
+                            onAddSet = { viewModel.onAddSet(exercise.id) },
+                            onWeightChange = { setId, raw ->
+                                viewModel.onWeightInputChange(exercise.id, setId, raw)
+                            },
+                            onRepsChange = { setId, raw ->
+                                viewModel.onRepsInputChange(exercise.id, setId, raw)
+                            },
+                            onDurationChange = { setId, raw ->
+                                viewModel.onDurationInputChange(exercise.id, setId, raw)
+                            },
+                            onBodyweightModeChange = { setId, mode ->
+                                viewModel.onBodyweightModeChange(exercise.id, setId, mode)
+                            },
+                            onToggleComplete = { setId ->
+                                viewModel.onToggleCompleteSet(exercise.id, setId)
+                            },
+                            onDeleteSet = { setId ->
+                                viewModel.onDeleteSet(exercise.id, setId)
+                            },
+                        )
+                    }
+
+                    item(key = "workout_note_card") {
+                        WorkoutNoteCard(
+                            note = uiState.note,
+                            onNoteChange = viewModel::onNoteChange,
+                        )
+                    }
+
+                    item(key = "discard_footer") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            TextButton(onClick = viewModel::onRequestDiscard) {
+                                Text(
+                                    text = "Discard Workout",
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (uiState.isRestTimerSheetOpen) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = viewModel::onDismissRestTimerSheet,
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            RestTimerSheetContent(
+                timer = uiState.restTimer,
+                onSelectPreset = viewModel::onSelectRestPreset,
+                onOpenCustomDialog = viewModel::onOpenCustomTimerDialog,
+                onStart = { viewModel.onStartRestTimerManual() },
+                onPause = viewModel::onPauseRestTimer,
+                onResume = viewModel::onResumeRestTimer,
+                onSkip = viewModel::onSkipRestTimer,
+                onReset = viewModel::onResetRestTimer,
+                onApplyDefault = { viewModel.onApplyDefaultRestDuration(uiState.restTimer.configuredDurationSeconds) },
+                onRequestNotificationPermission = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                },
+                onOpenExactAlarmSettings = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                            data = Uri.parse("package:${context.packageName}")
+                        }
+                        runCatching { context.startActivity(intent) }
+                    }
+                },
+            )
+        }
+    }
+
+    if (uiState.isCustomTimerDialogOpen) {
+        CustomRestDurationDialog(
+            initialSeconds = uiState.restTimer.configuredDurationSeconds,
+            onConfirm = viewModel::onSelectRestPreset,
+            onDismiss = viewModel::onDismissCustomTimerDialog,
+        )
+    }
+
+    if (uiState.pendingTimerRestartSeconds != null) {
+        AlertDialog(
+            onDismissRequest = viewModel::onContinueCurrentRestTimer,
+            title = {
+                Text(
+                    text = "Rest timer already running",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            },
+            text = {
+                Text(
+                    text = "Do you want to restart the rest timer or continue the current countdown?",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = viewModel::onConfirmRestartRestTimer,
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    Text("Restart Timer")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = viewModel::onContinueCurrentRestTimer,
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    Text("Continue Current Timer")
+                }
+            },
+        )
+    }
+
+    if (uiState.isDiscardDialogOpen) {
+        DiscardWorkoutDialog(
+            onKeepWorkout = viewModel::onDismissDiscard,
+            onDiscardPermanently = viewModel::onConfirmDiscard,
+        )
+    }
+
+    if (uiState.isPauseToLeaveDialogOpen) {
+        AlertDialog(
+            onDismissRequest = viewModel::onDismissPauseToLeave,
+            title = {
+                Text(
+                    text = "Workout in progress",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            },
+            text = {
+                Text(
+                    text = "Pause your workout to unlock navigation. Active Duration and the Rest Timer will pause until you resume.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = viewModel::onPauseWorkout,
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    Text("Pause Workout")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::onDismissPauseToLeave) {
+                    Text("Stay in Workout")
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ActiveExerciseCard(
+    exercise: ActiveExerciseUi,
+    weightUnit: WeightUnit,
+    onAddSet: () -> Unit,
+    onWeightChange: (setId: String, raw: String) -> Unit,
+    onRepsChange: (setId: String, raw: String) -> Unit,
+    onDurationChange: (setId: String, raw: String) -> Unit,
+    onBodyweightModeChange: (setId: String, mode: BodyweightMode) -> Unit,
+    onToggleComplete: (setId: String) -> Unit,
+    onDeleteSet: (setId: String) -> Unit,
+) {
+    val unitHeader = SetInputValidator.unitLabel(weightUnit).uppercase()
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium, // 16dp
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = exercise.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                ExerciseTypeChip(type = exercise.type)
+            }
+
+            if (exercise.previousPerformanceText != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = exercise.previousPerformanceText,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            if (exercise.sets.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                SetHeaderRow(type = exercise.type, unitHeader = unitHeader)
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    exercise.sets.forEach { set ->
+                        ActiveSetRow(
+                            exerciseName = exercise.name,
+                            type = exercise.type,
+                            set = set,
+                            unitHeader = unitHeader,
+                            onWeightChange = { onWeightChange(set.id, it) },
+                            onRepsChange = { onRepsChange(set.id, it) },
+                            onDurationChange = { onDurationChange(set.id, it) },
+                            onBodyweightModeChange = { onBodyweightModeChange(set.id, it) },
+                            onToggleComplete = { onToggleComplete(set.id) },
+                            onDeleteSet = { onDeleteSet(set.id) },
+                        )
+                    }
+                }
+            } else {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "No sets yet. Add a set or leave empty to skip this exercise.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = onAddSet,
+                shape = MaterialTheme.shapes.large, // 24dp
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.primary,
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(42.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "Add Set",
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetHeaderRow(
+    type: ExerciseType,
+    unitHeader: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = "#",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.width(20.dp),
+        )
+        when (type) {
+            ExerciseType.WEIGHTED -> {
+                Text(
+                    text = unitHeader,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "REPS",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            ExerciseType.BODYWEIGHT -> {
+                Text(
+                    text = "MODE",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1.25f),
+                )
+                Text(
+                    text = "LOAD / REPS",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1.35f),
+                )
+            }
+            ExerciseType.DURATION -> {
+                Text(
+                    text = "MM:SS",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1.1f),
+                )
+                Text(
+                    text = "+ $unitHeader (OPT)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(0.9f),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(68.dp))
+    }
+}
+
+@Composable
+private fun ActiveSetRow(
+    exerciseName: String,
+    type: ExerciseType,
+    set: ActiveSetUi,
+    unitHeader: String,
+    onWeightChange: (String) -> Unit,
+    onRepsChange: (String) -> Unit,
+    onDurationChange: (String) -> Unit,
+    onBodyweightModeChange: (BodyweightMode) -> Unit,
+    onToggleComplete: () -> Unit,
+    onDeleteSet: () -> Unit,
+) {
+    val extendedColors = LocalGymTrackerColors.current
+    val setNumber = set.position + 1
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = setNumber.toString(),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(20.dp),
+            )
+
+            when (type) {
+                ExerciseType.WEIGHTED -> {
+                    CompactSetInputField(
+                        value = set.weightText,
+                        onValueChange = onWeightChange,
+                        placeholder = "—",
+                        contentDesc = "Weight for $exerciseName set $setNumber",
+                        keyboardType = KeyboardType.Decimal,
+                        isError = set.validationError != null,
+                        modifier = Modifier.weight(1f),
+                    )
+                    CompactSetInputField(
+                        value = set.repsText,
+                        onValueChange = onRepsChange,
+                        placeholder = "—",
+                        contentDesc = "Reps for $exerciseName set $setNumber",
+                        keyboardType = KeyboardType.Number,
+                        isError = set.validationError != null,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                ExerciseType.BODYWEIGHT -> {
+                    val mode = set.bodyweightMode ?: BodyweightMode.REPS_ONLY
+                    BodyweightModeSelector(
+                        mode = mode,
+                        contentDesc = "Bodyweight mode for $exerciseName set $setNumber",
+                        onSelectMode = onBodyweightModeChange,
+                        modifier = Modifier.weight(1.25f),
+                    )
+                    if (mode == BodyweightMode.REPS_ONLY) {
+                        CompactSetInputField(
+                            value = set.repsText,
+                            onValueChange = onRepsChange,
+                            placeholder = "Reps",
+                            contentDesc = "Reps for $exerciseName set $setNumber",
+                            keyboardType = KeyboardType.Number,
+                            isError = set.validationError != null,
+                            modifier = Modifier.weight(1.35f),
+                        )
+                    } else {
+                        val prefix = if (mode == BodyweightMode.ADDED_WEIGHT) "+" else "-"
+                        Row(
+                            modifier = Modifier.weight(1.35f),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            CompactSetInputField(
+                                value = set.weightText,
+                                onValueChange = onWeightChange,
+                                placeholder = "$prefix$unitHeader",
+                                contentDesc = "Weight for $exerciseName set $setNumber",
+                                keyboardType = KeyboardType.Decimal,
+                                isError = set.validationError != null,
+                                modifier = Modifier.weight(1f),
+                            )
+                            CompactSetInputField(
+                                value = set.repsText,
+                                onValueChange = onRepsChange,
+                                placeholder = "Reps",
+                                contentDesc = "Reps for $exerciseName set $setNumber",
+                                keyboardType = KeyboardType.Number,
+                                isError = set.validationError != null,
+                                modifier = Modifier.weight(0.85f),
+                            )
+                        }
+                    }
+                }
+                ExerciseType.DURATION -> {
+                    CompactSetInputField(
+                        value = set.durationText,
+                        onValueChange = onDurationChange,
+                        placeholder = "01:00",
+                        contentDesc = "Duration for $exerciseName set $setNumber",
+                        keyboardType = KeyboardType.Ascii,
+                        isError = set.validationError != null,
+                        modifier = Modifier.weight(1.1f),
+                    )
+                    CompactSetInputField(
+                        value = set.weightText,
+                        onValueChange = onWeightChange,
+                        placeholder = "—",
+                        contentDesc = "Additional weight for $exerciseName set $setNumber",
+                        keyboardType = KeyboardType.Decimal,
+                        isError = set.validationError != null,
+                        modifier = Modifier.weight(0.9f),
+                    )
+                }
+            }
+
+            // Complete Set circular toggle (matches Figma Screen 1: green border & soft green fill when completed)
+            val completeBg = if (set.isCompleted) {
+                extendedColors.successContainer
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
+            val completeBorder = if (set.isCompleted) {
+                extendedColors.success
+            } else {
+                MaterialTheme.colorScheme.outline
+            }
+            val completeTint = if (set.isCompleted) {
+                extendedColors.success
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(completeBg)
+                    .border(
+                        width = if (set.isCompleted) 1.5.dp else 1.dp,
+                        color = completeBorder,
+                        shape = CircleShape,
+                    )
+                    .semantics {
+                        contentDescription = if (set.isCompleted) {
+                            "Completed set $setNumber for $exerciseName"
+                        } else {
+                            "Complete set $setNumber for $exerciseName"
+                        }
+                    }
+                    .clickable(onClick = onToggleComplete),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = completeTint,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+
+            IconButton(
+                onClick = onDeleteSet,
+                modifier = Modifier.size(28.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Delete set $setNumber for $exerciseName",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+
+        if (set.validationError != null) {
+            Text(
+                text = set.validationError,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(start = 26.dp, top = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactSetInputField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    contentDesc: String,
+    keyboardType: KeyboardType,
+    isError: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val extendedColors = LocalGymTrackerColors.current
+    Surface(
+        modifier = modifier.height(40.dp),
+        shape = RoundedCornerShape(10.dp),
+        color = extendedColors.surfaceAlt,
+        border = if (isError) BorderStroke(1.dp, MaterialTheme.colorScheme.error) else null,
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 6.dp),
+        ) {
+            if (value.isEmpty()) {
+                Text(
+                    text = placeholder,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = contentDesc },
+            )
+        }
+    }
+}
+
+@Composable
+private fun BodyweightModeSelector(
+    mode: BodyweightMode,
+    contentDesc: String,
+    onSelectMode: (BodyweightMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val shortLabel = when (mode) {
+        BodyweightMode.REPS_ONLY -> "Reps Only"
+        BodyweightMode.ADDED_WEIGHT -> "Added Wt"
+        BodyweightMode.ASSISTED_WEIGHT -> "Assist Wt"
+    }
+
+    Box(modifier = modifier) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .semantics { contentDescription = contentDesc }
+                .clickable { expanded = true },
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.primaryContainer,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = shortLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Icon(
+                    imageVector = Icons.Default.ArrowDropDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            DropdownMenuItem(
+                text = { Text("Reps Only") },
+                onClick = {
+                    expanded = false
+                    onSelectMode(BodyweightMode.REPS_ONLY)
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Added Weight (+)") },
+                onClick = {
+                    expanded = false
+                    onSelectMode(BodyweightMode.ADDED_WEIGHT)
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Assisted Weight (-)") },
+                onClick = {
+                    expanded = false
+                    onSelectMode(BodyweightMode.ASSISTED_WEIGHT)
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun WorkoutNoteCard(
+    note: String,
+    onNoteChange: (String) -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Workout Note",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = "${note.length}/${WorkoutSessionEngine.MAX_NOTE_LENGTH}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = note,
+                onValueChange = onNoteChange,
+                placeholder = { Text("Add optional session notes...") },
+                minLines = 2,
+                maxLines = 4,
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+/**
+ * Bottom pinned Rest Timer bar matching Figma `2 · Workout Session.png` Screen 1.
+ */
+@Composable
+private fun RestTimerPinnedBar(
+    timer: RestTimerUi,
+    onOpenSheet: () -> Unit,
+    onStart: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onSkip: () -> Unit,
+    onReset: () -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding(),
+    ) {
+        val isRunningOrPaused = timer.status == RestTimerStatus.RUNNING || timer.status == RestTimerStatus.PAUSED
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .clickable(onClick = onOpenSheet),
+            shape = MaterialTheme.shapes.medium, // 16dp
+            color = MaterialTheme.colorScheme.primaryContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Timer,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = when (timer.status) {
+                            RestTimerStatus.RUNNING -> "Rest Timer"
+                            RestTimerStatus.PAUSED -> "Rest Timer (Paused)"
+                            RestTimerStatus.FINISHED -> "Rest Finished"
+                            RestTimerStatus.IDLE -> "Rest Timer"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = SetInputValidator.formatDurationMmSs(
+                            if (isRunningOrPaused) timer.remainingSeconds else timer.configuredDurationSeconds,
+                        ),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+
+                if (isRunningOrPaused) {
+                    IconButton(
+                        onClick = if (timer.status == RestTimerStatus.RUNNING) onPause else onResume,
+                    ) {
+                        Icon(
+                            imageVector = if (timer.status == RestTimerStatus.RUNNING) {
+                                Icons.Default.Pause
+                            } else {
+                                Icons.Default.PlayArrow
+                            },
+                            contentDescription = if (timer.status == RestTimerStatus.RUNNING) {
+                                "Pause Rest Timer"
+                            } else {
+                                "Resume Rest Timer"
+                            },
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    IconButton(onClick = onSkip) {
+                        Icon(
+                            imageVector = Icons.Default.SkipNext,
+                            contentDescription = "Skip Rest Timer",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    IconButton(onClick = onReset) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Reset Rest Timer",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = onStart,
+                        shape = MaterialTheme.shapes.large,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                    ) {
+                        Text("Start")
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Rest Timer Bottom Sheet matching Figma `2 · Workout Session.png` Screen 2.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RestTimerSheetContent(
+    timer: RestTimerUi,
+    onSelectPreset: (Int) -> Unit,
+    onOpenCustomDialog: () -> Unit,
+    onStart: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onSkip: () -> Unit,
+    onReset: () -> Unit,
+    onApplyDefault: () -> Unit,
+    onRequestNotificationPermission: () -> Unit,
+    onOpenExactAlarmSettings: () -> Unit,
+) {
+    val isPresetCustom = timer.configuredDurationSeconds !in WorkoutSessionEngine.REST_TIMER_PRESETS_SECONDS
+    val isRunning = timer.status == RestTimerStatus.RUNNING
+    val isPaused = timer.status == RestTimerStatus.PAUSED
+    val displaySeconds = if (isRunning || isPaused) timer.remainingSeconds else timer.configuredDurationSeconds
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "Rest Timer",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = SetInputValidator.formatDurationMmSs(displaySeconds),
+            style = MaterialTheme.typography.displayLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            WorkoutSessionEngine.REST_TIMER_PRESETS_SECONDS.forEach { preset ->
+                GymTrackerFilterChip(
+                    selected = timer.configuredDurationSeconds == preset,
+                    label = ActiveWorkoutViewModel.formatPresetLabel(preset),
+                    onClick = { onSelectPreset(preset) },
+                )
+            }
+            GymTrackerFilterChip(
+                selected = isPresetCustom,
+                label = if (isPresetCustom) {
+                    "Custom (${SetInputValidator.formatDurationMmSs(timer.configuredDurationSeconds)})"
+                } else {
+                    "Custom"
+                },
+                onClick = onOpenCustomDialog,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OutlinedButton(
+                onClick = {
+                    when {
+                        isRunning -> onPause()
+                        isPaused -> onResume()
+                        else -> onStart()
+                    }
+                },
+                shape = MaterialTheme.shapes.large,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.primary,
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    when {
+                        isRunning -> "Pause"
+                        isPaused -> "Resume"
+                        else -> "Start"
+                    },
+                )
+            }
+            OutlinedButton(
+                onClick = onSkip,
+                shape = MaterialTheme.shapes.large,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text("Skip")
+            }
+            OutlinedButton(
+                onClick = onReset,
+                shape = MaterialTheme.shapes.large,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text("Reset")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Button(
+            onClick = onApplyDefault,
+            shape = MaterialTheme.shapes.large,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.primary,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp),
+        ) {
+            Text(
+                text = "Apply ${ActiveWorkoutViewModel.formatPresetLabel(timer.configuredDurationSeconds)} as default",
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+
+        if (!timer.isExactAlarmAvailable || !timer.hasNotificationPermission) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(10.dp)) {
+                    if (!timer.isExactAlarmAvailable) {
+                        Text(
+                            text = "Exact alarms are disabled; background rest alerts use an approximate fallback.",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TextButton(onClick = onOpenExactAlarmSettings) {
+                            Text("Allow Exact Alarms")
+                        }
+                    }
+                    if (!timer.hasNotificationPermission) {
+                        Text(
+                            text = "Notification permission is needed to alert you when the app is in the background.",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TextButton(onClick = onRequestNotificationPermission) {
+                            Text("Enable Notifications")
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = "Audio, visual, and vibration are configured independently in Settings > Rest Timer.",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun CustomRestDurationDialog(
+    initialSeconds: Int,
+    onConfirm: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var raw by remember { mutableStateOf(SetInputValidator.formatDurationMmSs(initialSeconds)) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Custom Rest Duration", style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = raw,
+                    onValueChange = {
+                        raw = it
+                        error = null
+                    },
+                    label = { Text("Duration (mm:ss or seconds)") },
+                    placeholder = { Text("02:30") },
+                    singleLine = true,
+                    isError = error != null,
+                    supportingText = error?.let { { Text(it) } },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    when (val parsed = SetInputValidator.parseDurationSeconds(raw)) {
+                        DurationParseResult.Empty -> error = "Enter a duration."
+                        is DurationParseResult.Invalid -> error = parsed.reason
+                        is DurationParseResult.Valid -> {
+                            if (parsed.durationSeconds < WorkoutSessionEngine.MIN_REST_DURATION_SECONDS ||
+                                parsed.durationSeconds > WorkoutSessionEngine.MAX_REST_DURATION_SECONDS
+                            ) {
+                                error = "Enter between 5 seconds and 60 minutes."
+                            } else {
+                                onConfirm(parsed.durationSeconds)
+                            }
+                        }
+                    }
+                },
+                shape = MaterialTheme.shapes.large,
+            ) {
+                Text("Set Duration")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
+}
+
+/**
+ * Paused Workout view matching Figma `2 · Workout Session.png` Screen 3.
+ * Read-only while paused; Bottom Navigation is unlocked by GymTrackerApp.
+ */
+@Composable
+private fun PausedWorkoutContent(
+    uiState: ActiveWorkoutUiState,
+    onResumeWorkout: () -> Unit,
+    onRequestDiscard: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val extendedColors = LocalGymTrackerColors.current
+    val unitLabel = SetInputValidator.unitLabel(uiState.weightUnit)
+
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "paused_banner") {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = extendedColors.prContainer),
+                border = BorderStroke(1.dp, extendedColors.prGold),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Pause,
+                            contentDescription = null,
+                            tint = extendedColors.prGold,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Workout paused",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Active Duration ${SetInputValidator.formatElapsedDuration(uiState.activeDurationSeconds)} and Rest Timer are paused. Data is read-only until Resume.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Button(
+                        onClick = onResumeWorkout,
+                        shape = MaterialTheme.shapes.large,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                    ) {
+                        Text(
+                            text = "Resume Workout",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+        }
+
+        items(uiState.exercises, key = { it.id }) { exercise ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                ) {
+                    Text(
+                        text = exercise.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    exercise.sets.forEach { set ->
+                        val summary = formatReadOnlySetPreview(exercise.type, set, unitLabel)
+                        Text(
+                            text = "✓ Set ${set.position + 1} · $summary",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 2.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        item(key = "paused_footer") {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "Navigation is unlocked while paused. Closing the app? Draft is autosaved and can be Resumed or Discarded.",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                TextButton(onClick = onRequestDiscard) {
+                    Text(
+                        text = "Discard Workout",
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun formatReadOnlySetPreview(
+    type: ExerciseType,
+    set: ActiveSetUi,
+    unitLabel: String,
+): String = when (type) {
+    ExerciseType.WEIGHTED -> {
+        if (set.weightText.isBlank() && set.repsText.isBlank()) {
+            "not filled"
+        } else {
+            "${set.weightText.ifBlank { "—" }} $unitLabel × ${set.repsText.ifBlank { "—" }}"
+        }
+    }
+    ExerciseType.BODYWEIGHT -> {
+        when (set.bodyweightMode ?: BodyweightMode.REPS_ONLY) {
+            BodyweightMode.REPS_ONLY -> if (set.repsText.isBlank()) "not filled" else "${set.repsText} reps"
+            BodyweightMode.ADDED_WEIGHT -> {
+                if (set.weightText.isBlank() && set.repsText.isBlank()) {
+                    "not filled"
+                } else {
+                    "+${set.weightText.ifBlank { "—" }} $unitLabel × ${set.repsText.ifBlank { "—" }}"
+                }
+            }
+            BodyweightMode.ASSISTED_WEIGHT -> {
+                if (set.weightText.isBlank() && set.repsText.isBlank()) {
+                    "not filled"
+                } else {
+                    "-${set.weightText.ifBlank { "—" }} $unitLabel × ${set.repsText.ifBlank { "—" }}"
+                }
+            }
+        }
+    }
+    ExerciseType.DURATION -> {
+        if (set.durationText.isBlank()) {
+            "not filled"
+        } else {
+            val extra = set.weightText.takeIf { it.isNotBlank() }?.let { " (+$it $unitLabel)" }.orEmpty()
+            "${set.durationText}$extra"
+        }
+    }
+}
+
+/**
+ * Reusable Discard Confirmation Dialog matching Figma `2 · Workout Session.png` Screen 6
+ * (PRD §5.7: Keep Workout / Discard Permanently).
+ */
+@Composable
+fun DiscardWorkoutDialog(
+    onKeepWorkout: () -> Unit,
+    onDiscardPermanently: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onKeepWorkout,
+        title = {
+            Text(
+                text = "Discard this workout?",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Draft is permanently deleted and will not be included in History, statistics, or PRs.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(
+                    onClick = onKeepWorkout,
+                    shape = MaterialTheme.shapes.large,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                ) {
+                    Text("Keep Workout", fontWeight = FontWeight.SemiBold)
+                }
+                Button(
+                    onClick = onDiscardPermanently,
+                    shape = MaterialTheme.shapes.large,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                ) {
+                    Text("Discard Permanently", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        },
+        confirmButton = {},
+    )
+}

@@ -1,0 +1,808 @@
+package com.cycoel.gymtracker.feature.session
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.cycoel.gymtracker.core.common.IdGenerator
+import com.cycoel.gymtracker.core.time.ClockProvider
+import com.cycoel.gymtracker.domain.model.ActiveDraftSet
+import com.cycoel.gymtracker.domain.model.ActiveWorkoutDraft
+import com.cycoel.gymtracker.domain.model.BodyweightMode
+import com.cycoel.gymtracker.domain.model.ExerciseType
+import com.cycoel.gymtracker.domain.model.RestTimerStatus
+import com.cycoel.gymtracker.domain.model.UserPreferences
+import com.cycoel.gymtracker.domain.model.WeightUnit
+import com.cycoel.gymtracker.domain.model.WorkoutDraftState
+import com.cycoel.gymtracker.domain.model.WorkoutSessionExercise
+import com.cycoel.gymtracker.domain.repository.ActiveDraftRepository
+import com.cycoel.gymtracker.domain.repository.PreferencesRepository
+import com.cycoel.gymtracker.domain.repository.WorkoutSessionRepository
+import com.cycoel.gymtracker.domain.timer.RestTimerScheduleMode
+import com.cycoel.gymtracker.domain.timer.RestTimerScheduler
+import com.cycoel.gymtracker.domain.workout.DeletedSetSnapshot
+import com.cycoel.gymtracker.domain.workout.DurationParseResult
+import com.cycoel.gymtracker.domain.workout.EngineResult
+import com.cycoel.gymtracker.domain.workout.RepsParseResult
+import com.cycoel.gymtracker.domain.workout.SetInputValidator
+import com.cycoel.gymtracker.domain.workout.StartTimerOutcome
+import com.cycoel.gymtracker.domain.workout.WeightParseResult
+import com.cycoel.gymtracker.domain.workout.WorkoutCalculations
+import com.cycoel.gymtracker.domain.workout.WorkoutSessionEngine
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class ActiveWorkoutViewModel @Inject constructor(
+    private val activeDraftRepository: ActiveDraftRepository,
+    private val workoutSessionRepository: WorkoutSessionRepository,
+    private val preferencesRepository: PreferencesRepository,
+    private val restTimerScheduler: RestTimerScheduler,
+    private val idGenerator: IdGenerator,
+    private val clockProvider: ClockProvider,
+) : ViewModel() {
+
+    private data class RawSetInputs(
+        val weightText: String = "",
+        val repsText: String = "",
+        val durationText: String = "",
+        val weightError: String? = null,
+        val repsError: String? = null,
+        val durationError: String? = null,
+    ) {
+        val firstError: String? get() = weightError ?: repsError ?: durationError
+    }
+
+    private data class OverlayState(
+        val isRestTimerSheetOpen: Boolean = false,
+        val isCustomTimerDialogOpen: Boolean = false,
+        val pendingTimerRestartSeconds: Int? = null,
+        val isDiscardDialogOpen: Boolean = false,
+        val isPauseToLeaveDialogOpen: Boolean = false,
+        val showInexactFallbackNotice: Boolean = false,
+        val isExactAlarmAvailable: Boolean = true,
+        val hasNotificationPermission: Boolean = true,
+        val userMessage: String? = null,
+        val errorMessage: String? = null,
+    )
+
+    private val rawInputsFlow = MutableStateFlow<Map<String, RawSetInputs>>(emptyMap())
+    private val previousPerfFlow = MutableStateFlow<Map<String, WorkoutSessionExercise>>(emptyMap())
+    private val manualTickTrigger = MutableStateFlow(clockProvider.nowEpochMs())
+    private val overlayFlow = MutableStateFlow(
+        OverlayState(
+            isExactAlarmAvailable = restTimerScheduler.canScheduleExactAlarms(),
+            hasNotificationPermission = restTimerScheduler.hasNotificationPermission(),
+        ),
+    )
+    private val lastDeletedSetFlow = MutableStateFlow<DeletedSetSnapshot?>(null)
+    private val localNoteFlow = MutableStateFlow<String?>(null)
+
+    private val _events = MutableSharedFlow<ActiveWorkoutEvent>(extraBufferCapacity = 8)
+    val events: SharedFlow<ActiveWorkoutEvent> = _events.asSharedFlow()
+
+    private var loadedDraftUuid: String? = null
+    private var lastLoadedUnit: WeightUnit? = null
+    private var notificationRequestedThisSession = false
+    private var noteSaveJob: Job? = null
+
+    private val draftFlow = activeDraftRepository.observeActiveDraft()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
+
+    private val prefsFlow = preferencesRepository.preferences
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = UserPreferences(),
+        )
+
+    /**
+     * Lifecycle-scoped UI ticker: runs ONLY while the screen is subscribed AND a workout draft
+     * is ACTIVE. Stops immediately when paused, discarded, saved, or backgrounded.
+     */
+    private val tickerFlow: Flow<Long> = combine(draftFlow, manualTickTrigger) { draft, trigger ->
+        draft?.takeIf { it.workoutState == WorkoutDraftState.ACTIVE } to trigger
+    }.distinctUntilChanged { a, b ->
+        a.first?.draftUuid == b.first?.draftUuid &&
+            a.first?.workoutState == b.first?.workoutState &&
+            a.first?.timerStatus == b.first?.timerStatus &&
+            a.first?.timerDueAtEpochMs == b.first?.timerDueAtEpochMs &&
+            a.second == b.second
+    }.flatMapLatest { (activeDraft, _) ->
+        flow {
+            emit(clockProvider.nowEpochMs())
+            if (activeDraft == null) return@flow
+            while (true) {
+                delay(1_000L)
+                val now = clockProvider.nowEpochMs()
+                emit(now)
+                if (activeDraft.timerStatus == RestTimerStatus.RUNNING &&
+                    activeDraft.timerDueAtEpochMs != null &&
+                    now >= activeDraft.timerDueAtEpochMs
+                ) {
+                    val latest = activeDraftRepository.getActiveDraft()
+                    if (latest != null &&
+                        latest.workoutState == WorkoutDraftState.ACTIVE &&
+                        latest.timerStatus == RestTimerStatus.RUNNING &&
+                        latest.timerDueAtEpochMs != null &&
+                        now >= latest.timerDueAtEpochMs
+                    ) {
+                        val finished = WorkoutSessionEngine.markTimerFinishedIfDue(latest, now)
+                        activeDraftRepository.saveDraft(finished)
+                        restTimerScheduler.cancel()
+                        overlayFlow.update { it.copy(userMessage = "Rest timer finished!") }
+                    }
+                }
+            }
+        }
+    }
+
+    val uiState: StateFlow<ActiveWorkoutUiState> = combine(
+        combine(draftFlow, prefsFlow, tickerFlow) { draft, prefs, now ->
+            Triple(draft, prefs, now)
+        },
+        combine(rawInputsFlow, previousPerfFlow, overlayFlow, lastDeletedSetFlow, localNoteFlow) {
+                rawInputs, prevPerf, overlay, lastDeleted, localNote ->
+            UiExtras(rawInputs, prevPerf, overlay, lastDeleted, localNote)
+        },
+    ) { (draft, prefs, now), extras ->
+        if (draft == null) {
+            ActiveWorkoutUiState(
+                isLoading = false,
+                hasDraft = false,
+                weightUnit = prefs.weightUnit,
+                userMessage = extras.overlay.userMessage,
+                errorMessage = extras.overlay.errorMessage,
+            )
+        } else {
+            val activeDuration = WorkoutCalculations.computeActiveDurationSeconds(draft, now)
+            val timerRemaining = WorkoutCalculations.computeRestTimerRemainingSeconds(draft, now)
+            val exerciseUis = draft.exercises.sortedBy { it.position }.map { ex ->
+                val prevText = ex.exerciseId?.let { exId ->
+                    WorkoutCalculations.formatPreviousPerformance(extras.prevPerf[exId], prefs.weightUnit)
+                }
+                ActiveExerciseUi(
+                    id = ex.id,
+                    exerciseId = ex.exerciseId,
+                    name = ex.exerciseNameSnapshot,
+                    type = ex.exerciseTypeSnapshot,
+                    previousPerformanceText = prevText,
+                    sets = ex.sets.sortedBy { it.position }.map { set ->
+                        val raw = extras.rawInputs[set.id] ?: buildInitialRawInputs(set, prefs.weightUnit)
+                        ActiveSetUi(
+                            id = set.id,
+                            position = set.position,
+                            isCompleted = set.isCompleted,
+                            bodyweightMode = set.bodyweightMode,
+                            weightText = raw.weightText,
+                            repsText = raw.repsText,
+                            durationText = raw.durationText,
+                            validationError = raw.firstError,
+                        )
+                    },
+                )
+            }
+            ActiveWorkoutUiState(
+                isLoading = false,
+                hasDraft = true,
+                planName = draft.planNameSnapshot,
+                workoutState = draft.workoutState,
+                activeDurationSeconds = activeDuration,
+                note = extras.localNote ?: draft.note,
+                weightUnit = prefs.weightUnit,
+                exercises = exerciseUis,
+                restTimer = RestTimerUi(
+                    status = draft.timerStatus,
+                    configuredDurationSeconds = draft.timerDurationSeconds,
+                    remainingSeconds = timerRemaining,
+                    defaultRestDurationSeconds = prefs.defaultRestDurationSeconds,
+                    isExactAlarmAvailable = extras.overlay.isExactAlarmAvailable,
+                    hasNotificationPermission = extras.overlay.hasNotificationPermission,
+                    showInexactFallbackNotice = extras.overlay.showInexactFallbackNotice,
+                ),
+                isRestTimerSheetOpen = extras.overlay.isRestTimerSheetOpen,
+                isCustomTimerDialogOpen = extras.overlay.isCustomTimerDialogOpen,
+                pendingTimerRestartSeconds = extras.overlay.pendingTimerRestartSeconds,
+                isDiscardDialogOpen = extras.overlay.isDiscardDialogOpen,
+                isPauseToLeaveDialogOpen = extras.overlay.isPauseToLeaveDialogOpen,
+                canUndoDeleteSet = extras.lastDeleted != null,
+                userMessage = extras.overlay.userMessage,
+                errorMessage = extras.overlay.errorMessage,
+            )
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = ActiveWorkoutUiState(isLoading = true),
+    )
+
+    init {
+        observeDraftSideEffects()
+    }
+
+    private fun observeDraftSideEffects() {
+        viewModelScope.launch {
+            combine(
+                activeDraftRepository.observeActiveDraft(),
+                preferencesRepository.preferences,
+            ) { draft, prefs -> draft to prefs.weightUnit }
+                .distinctUntilChanged { a, b ->
+                    a.first?.draftUuid == b.first?.draftUuid &&
+                        a.first?.workoutState == b.first?.workoutState &&
+                        a.first?.exercises?.sumOf { it.sets.size } == b.first?.exercises?.sumOf { it.sets.size } &&
+                        a.second == b.second
+                }
+                .collect { (draft, unit) ->
+                    if (draft == null) {
+                        loadedDraftUuid = null
+                        rawInputsFlow.value = emptyMap()
+                        previousPerfFlow.value = emptyMap()
+                        localNoteFlow.value = null
+                        lastDeletedSetFlow.value = null
+                        return@collect
+                    }
+
+                    val draftChanged = loadedDraftUuid != draft.draftUuid
+                    val unitChanged = lastLoadedUnit != null && lastLoadedUnit != unit
+                    loadedDraftUuid = draft.draftUuid
+                    lastLoadedUnit = unit
+
+                    if (draftChanged) {
+                        localNoteFlow.value = draft.note
+                        loadPreviousPerformance(draft)
+                    }
+
+                    // Populate missing set raw input buffers or reformat on unit switch.
+                    rawInputsFlow.update { current ->
+                        val next = if (draftChanged || unitChanged) {
+                            LinkedHashMap<String, RawSetInputs>()
+                        } else {
+                            LinkedHashMap(current)
+                        }
+                        val validSetIds = mutableSetOf<String>()
+                        draft.exercises.forEach { ex ->
+                            ex.sets.forEach { set ->
+                                validSetIds += set.id
+                                if (set.id !in next || unitChanged) {
+                                    next[set.id] = buildInitialRawInputs(set, unit)
+                                }
+                            }
+                        }
+                        next.keys.retainAll(validSetIds)
+                        next
+                    }
+                }
+        }
+    }
+
+    private suspend fun loadPreviousPerformance(draft: ActiveWorkoutDraft) {
+        val exerciseIds = draft.exercises.mapNotNull { it.exerciseId }.distinct()
+        if (exerciseIds.isEmpty()) {
+            previousPerfFlow.value = emptyMap()
+            return
+        }
+        previousPerfFlow.value = workoutSessionRepository.getPreviousPerformanceByExerciseIds(exerciseIds)
+    }
+
+    fun onRefreshPermissions() {
+        overlayFlow.update {
+            it.copy(
+                isExactAlarmAvailable = restTimerScheduler.canScheduleExactAlarms(),
+                hasNotificationPermission = restTimerScheduler.hasNotificationPermission(),
+            )
+        }
+    }
+
+    // ── Set Operations ────────────────────────────────────────────────────────
+
+    fun onAddSet(draftExerciseId: String) {
+        viewModelScope.launch {
+            val draft = activeDraftRepository.getActiveDraft() ?: return@launch
+            val now = clockProvider.nowEpochMs()
+            when (val res = WorkoutSessionEngine.addSet(draft, draftExerciseId, now, idGenerator)) {
+                is EngineResult.Error -> setError(res.message)
+                is EngineResult.Success -> activeDraftRepository.saveDraft(res.value)
+            }
+        }
+    }
+
+    fun onWeightInputChange(draftExerciseId: String, setId: String, raw: String) {
+        val unit = prefsFlow.value.weightUnit
+        val parsed = SetInputValidator.parseWeightToMg(raw, unit)
+        val (weightMg, error) = when (parsed) {
+            WeightParseResult.Empty -> null to null
+            is WeightParseResult.Valid -> parsed.weightMg to null
+            is WeightParseResult.Invalid -> null to parsed.reason
+        }
+        rawInputsFlow.update { map ->
+            val prev = map[setId] ?: RawSetInputs()
+            map + (setId to prev.copy(weightText = raw, weightError = error))
+        }
+        viewModelScope.launch {
+            val draft = activeDraftRepository.getActiveDraft() ?: return@launch
+            val res = WorkoutSessionEngine.updateSet(
+                draft = draft,
+                draftExerciseId = draftExerciseId,
+                setId = setId,
+                weightMg = weightMg,
+                updateWeightMg = true,
+                nowEpochMs = clockProvider.nowEpochMs(),
+            )
+            if (res is EngineResult.Success) {
+                activeDraftRepository.saveDraft(res.value)
+            }
+        }
+    }
+
+    fun onRepsInputChange(draftExerciseId: String, setId: String, raw: String) {
+        val parsed = SetInputValidator.parseReps(raw)
+        val (reps, error) = when (parsed) {
+            RepsParseResult.Empty -> null to null
+            is RepsParseResult.Valid -> parsed.reps to null
+            is RepsParseResult.Invalid -> null to parsed.reason
+        }
+        rawInputsFlow.update { map ->
+            val prev = map[setId] ?: RawSetInputs()
+            map + (setId to prev.copy(repsText = raw, repsError = error))
+        }
+        viewModelScope.launch {
+            val draft = activeDraftRepository.getActiveDraft() ?: return@launch
+            val res = WorkoutSessionEngine.updateSet(
+                draft = draft,
+                draftExerciseId = draftExerciseId,
+                setId = setId,
+                reps = reps,
+                updateReps = true,
+                nowEpochMs = clockProvider.nowEpochMs(),
+            )
+            if (res is EngineResult.Success) {
+                activeDraftRepository.saveDraft(res.value)
+            }
+        }
+    }
+
+    fun onDurationInputChange(draftExerciseId: String, setId: String, raw: String) {
+        val parsed = SetInputValidator.parseDurationSeconds(raw)
+        val (durationSec, error) = when (parsed) {
+            DurationParseResult.Empty -> null to null
+            is DurationParseResult.Valid -> parsed.durationSeconds to null
+            is DurationParseResult.Invalid -> null to parsed.reason
+        }
+        rawInputsFlow.update { map ->
+            val prev = map[setId] ?: RawSetInputs()
+            map + (setId to prev.copy(durationText = raw, durationError = error))
+        }
+        viewModelScope.launch {
+            val draft = activeDraftRepository.getActiveDraft() ?: return@launch
+            val res = WorkoutSessionEngine.updateSet(
+                draft = draft,
+                draftExerciseId = draftExerciseId,
+                setId = setId,
+                durationSeconds = durationSec,
+                updateDurationSeconds = true,
+                nowEpochMs = clockProvider.nowEpochMs(),
+            )
+            if (res is EngineResult.Success) {
+                activeDraftRepository.saveDraft(res.value)
+            }
+        }
+    }
+
+    fun onBodyweightModeChange(draftExerciseId: String, setId: String, mode: BodyweightMode) {
+        if (mode == BodyweightMode.REPS_ONLY) {
+            rawInputsFlow.update { map ->
+                val prev = map[setId] ?: RawSetInputs()
+                map + (setId to prev.copy(weightText = "", weightError = null))
+            }
+        }
+        viewModelScope.launch {
+            val draft = activeDraftRepository.getActiveDraft() ?: return@launch
+            val res = WorkoutSessionEngine.updateSet(
+                draft = draft,
+                draftExerciseId = draftExerciseId,
+                setId = setId,
+                bodyweightMode = mode,
+                updateBodyweightMode = true,
+                nowEpochMs = clockProvider.nowEpochMs(),
+            )
+            when (res) {
+                is EngineResult.Error -> setError(res.message)
+                is EngineResult.Success -> activeDraftRepository.saveDraft(res.value)
+            }
+        }
+    }
+
+    fun onToggleCompleteSet(draftExerciseId: String, setId: String) {
+        val rawErr = rawInputsFlow.value[setId]?.firstError
+        if (rawErr != null) {
+            setError(rawErr)
+            return
+        }
+        viewModelScope.launch {
+            val draft = activeDraftRepository.getActiveDraft() ?: return@launch
+            val prefs = preferencesRepository.preferences.first()
+            val now = clockProvider.nowEpochMs()
+            when (
+                val res = WorkoutSessionEngine.toggleCompleteSet(
+                    draft = draft,
+                    draftExerciseId = draftExerciseId,
+                    setId = setId,
+                    defaultRestDurationSeconds = prefs.defaultRestDurationSeconds,
+                    nowEpochMs = now,
+                )
+            ) {
+                is EngineResult.Error -> setError(res.message)
+                is EngineResult.Success -> {
+                    val (updatedDraft, didStartTimer) = res.value
+                    activeDraftRepository.saveDraft(updatedDraft)
+                    manualTickTrigger.value = now
+                    if (didStartTimer) {
+                        scheduleAlarmAndCheckPermissions(updatedDraft.timerDueAtEpochMs)
+                    }
+                }
+            }
+        }
+    }
+
+    fun onDeleteSet(draftExerciseId: String, setId: String) {
+        viewModelScope.launch {
+            val draft = activeDraftRepository.getActiveDraft() ?: return@launch
+            val now = clockProvider.nowEpochMs()
+            when (val res = WorkoutSessionEngine.deleteSet(draft, draftExerciseId, setId, now)) {
+                is EngineResult.Error -> setError(res.message)
+                is EngineResult.Success -> {
+                    activeDraftRepository.saveDraft(res.value.updatedDraft)
+                    lastDeletedSetFlow.value = res.value.deleted
+                    overlayFlow.update { it.copy(userMessage = "Set removed.") }
+                }
+            }
+        }
+    }
+
+    fun onUndoDeleteSet() {
+        val snapshot = lastDeletedSetFlow.value ?: return
+        viewModelScope.launch {
+            val draft = activeDraftRepository.getActiveDraft() ?: return@launch
+            val now = clockProvider.nowEpochMs()
+            when (val res = WorkoutSessionEngine.restoreDeletedSet(draft, snapshot, now)) {
+                is EngineResult.Error -> setError(res.message)
+                is EngineResult.Success -> {
+                    val unit = prefsFlow.value.weightUnit
+                    rawInputsFlow.update { map ->
+                        map + (snapshot.set.id to buildInitialRawInputs(snapshot.set, unit))
+                    }
+                    activeDraftRepository.saveDraft(res.value)
+                    lastDeletedSetFlow.value = null
+                }
+            }
+        }
+    }
+
+    fun onClearUndoDeleteSet() {
+        lastDeletedSetFlow.value = null
+    }
+
+    fun onNoteChange(rawNote: String) {
+        val clipped = rawNote.take(WorkoutSessionEngine.MAX_NOTE_LENGTH)
+        localNoteFlow.value = clipped
+        noteSaveJob?.cancel()
+        noteSaveJob = viewModelScope.launch {
+            delay(250L)
+            persistNoteNow(clipped)
+        }
+    }
+
+    private suspend fun persistNoteNow(note: String) {
+        val draft = activeDraftRepository.getActiveDraft() ?: return
+        if (draft.note == note || draft.workoutState != WorkoutDraftState.ACTIVE) return
+        val res = WorkoutSessionEngine.updateNote(draft, note, clockProvider.nowEpochMs())
+        if (res is EngineResult.Success) {
+            activeDraftRepository.saveDraft(res.value)
+        }
+    }
+
+    // ── Workout Pause / Resume / Discard / Finish ────────────────────────────
+
+    fun onPauseWorkout() {
+        viewModelScope.launch {
+            flushPendingNote()
+            val draft = activeDraftRepository.getActiveDraft() ?: return@launch
+            val now = clockProvider.nowEpochMs()
+            val paused = WorkoutSessionEngine.pauseWorkout(draft, now)
+            activeDraftRepository.saveDraft(paused)
+            restTimerScheduler.cancel()
+            manualTickTrigger.value = now
+            overlayFlow.update {
+                it.copy(
+                    isPauseToLeaveDialogOpen = false,
+                    isRestTimerSheetOpen = false,
+                )
+            }
+        }
+    }
+
+    fun onResumeWorkout() {
+        viewModelScope.launch {
+            val draft = activeDraftRepository.getActiveDraft() ?: return@launch
+            val now = clockProvider.nowEpochMs()
+            val resumed = WorkoutSessionEngine.resumeWorkout(draft, now)
+            activeDraftRepository.saveDraft(resumed)
+            manualTickTrigger.value = now
+            if (resumed.timerStatus == RestTimerStatus.RUNNING) {
+                scheduleAlarmAndCheckPermissions(resumed.timerDueAtEpochMs)
+            }
+        }
+    }
+
+    fun onRequestPauseToLeave() {
+        overlayFlow.update { it.copy(isPauseToLeaveDialogOpen = true) }
+    }
+
+    fun onDismissPauseToLeave() {
+        overlayFlow.update { it.copy(isPauseToLeaveDialogOpen = false) }
+    }
+
+    fun onRequestDiscard() {
+        overlayFlow.update { it.copy(isDiscardDialogOpen = true) }
+    }
+
+    fun onDismissDiscard() {
+        overlayFlow.update { it.copy(isDiscardDialogOpen = false) }
+    }
+
+    fun onConfirmDiscard() {
+        viewModelScope.launch {
+            noteSaveJob?.cancel()
+            restTimerScheduler.cancel()
+            activeDraftRepository.clearDraft()
+            overlayFlow.update { it.copy(isDiscardDialogOpen = false) }
+            _events.emit(ActiveWorkoutEvent.NavigateAfterDiscard)
+        }
+    }
+
+    fun onRequestFinish() {
+        viewModelScope.launch {
+            flushPendingNote()
+            _events.emit(ActiveWorkoutEvent.NavigateToSummary)
+        }
+    }
+
+    // ── Rest Timer Actions ───────────────────────────────────────────────────
+
+    fun onOpenRestTimerSheet() {
+        onRefreshPermissions()
+        overlayFlow.update { it.copy(isRestTimerSheetOpen = true) }
+    }
+
+    fun onDismissRestTimerSheet() {
+        overlayFlow.update {
+            it.copy(
+                isRestTimerSheetOpen = false,
+                isCustomTimerDialogOpen = false,
+            )
+        }
+    }
+
+    fun onOpenCustomTimerDialog() {
+        overlayFlow.update { it.copy(isCustomTimerDialogOpen = true) }
+    }
+
+    fun onDismissCustomTimerDialog() {
+        overlayFlow.update { it.copy(isCustomTimerDialogOpen = false) }
+    }
+
+    fun onSelectRestPreset(seconds: Int) {
+        viewModelScope.launch {
+            val draft = activeDraftRepository.getActiveDraft() ?: return@launch
+            val now = clockProvider.nowEpochMs()
+            val updated = WorkoutSessionEngine.selectRestTimerDuration(
+                draft = draft,
+                durationSeconds = seconds,
+                applyImmediately = false,
+                nowEpochMs = now,
+            )
+            activeDraftRepository.saveDraft(updated)
+            manualTickTrigger.value = now
+            overlayFlow.update { it.copy(isCustomTimerDialogOpen = false) }
+        }
+    }
+
+    fun onStartRestTimerManual(durationSeconds: Int? = null) {
+        viewModelScope.launch {
+            val draft = activeDraftRepository.getActiveDraft() ?: return@launch
+            val now = clockProvider.nowEpochMs()
+            val targetDuration = durationSeconds ?: draft.timerDurationSeconds
+            when (
+                val outcome = WorkoutSessionEngine.startRestTimer(
+                    draft = draft,
+                    durationSeconds = targetDuration,
+                    nowEpochMs = now,
+                    forceRestart = false,
+                )
+            ) {
+                is StartTimerOutcome.Started -> {
+                    activeDraftRepository.saveDraft(outcome.updatedDraft)
+                    manualTickTrigger.value = now
+                    scheduleAlarmAndCheckPermissions(outcome.updatedDraft.timerDueAtEpochMs)
+                }
+                is StartTimerOutcome.AlreadyRunning -> {
+                    overlayFlow.update {
+                        it.copy(pendingTimerRestartSeconds = outcome.requestedDurationSeconds)
+                    }
+                }
+                is StartTimerOutcome.Rejected -> setError(outcome.reason)
+            }
+        }
+    }
+
+    fun onConfirmRestartRestTimer() {
+        val requested = overlayFlow.value.pendingTimerRestartSeconds ?: return
+        overlayFlow.update { it.copy(pendingTimerRestartSeconds = null) }
+        viewModelScope.launch {
+            val draft = activeDraftRepository.getActiveDraft() ?: return@launch
+            val now = clockProvider.nowEpochMs()
+            when (
+                val outcome = WorkoutSessionEngine.startRestTimer(
+                    draft = draft,
+                    durationSeconds = requested,
+                    nowEpochMs = now,
+                    forceRestart = true,
+                )
+            ) {
+                is StartTimerOutcome.Started -> {
+                    activeDraftRepository.saveDraft(outcome.updatedDraft)
+                    manualTickTrigger.value = now
+                    scheduleAlarmAndCheckPermissions(outcome.updatedDraft.timerDueAtEpochMs)
+                }
+                is StartTimerOutcome.Rejected -> setError(outcome.reason)
+                is StartTimerOutcome.AlreadyRunning -> Unit
+            }
+        }
+    }
+
+    fun onContinueCurrentRestTimer() {
+        overlayFlow.update { it.copy(pendingTimerRestartSeconds = null) }
+    }
+
+    fun onPauseRestTimer() {
+        viewModelScope.launch {
+            val draft = activeDraftRepository.getActiveDraft() ?: return@launch
+            val now = clockProvider.nowEpochMs()
+            val updated = WorkoutSessionEngine.pauseRestTimer(draft, now)
+            activeDraftRepository.saveDraft(updated)
+            restTimerScheduler.cancel()
+            manualTickTrigger.value = now
+        }
+    }
+
+    fun onResumeRestTimer() {
+        viewModelScope.launch {
+            val draft = activeDraftRepository.getActiveDraft() ?: return@launch
+            val now = clockProvider.nowEpochMs()
+            val updated = WorkoutSessionEngine.resumeRestTimer(draft, now)
+            activeDraftRepository.saveDraft(updated)
+            manualTickTrigger.value = now
+            if (updated.timerStatus == RestTimerStatus.RUNNING) {
+                scheduleAlarmAndCheckPermissions(updated.timerDueAtEpochMs)
+            }
+        }
+    }
+
+    fun onSkipRestTimer() {
+        viewModelScope.launch {
+            val draft = activeDraftRepository.getActiveDraft() ?: return@launch
+            val now = clockProvider.nowEpochMs()
+            val updated = WorkoutSessionEngine.skipRestTimer(draft, now)
+            activeDraftRepository.saveDraft(updated)
+            restTimerScheduler.cancel()
+            manualTickTrigger.value = now
+        }
+    }
+
+    fun onResetRestTimer() {
+        viewModelScope.launch {
+            val draft = activeDraftRepository.getActiveDraft() ?: return@launch
+            val now = clockProvider.nowEpochMs()
+            val updated = WorkoutSessionEngine.resetRestTimer(draft, now)
+            activeDraftRepository.saveDraft(updated)
+            manualTickTrigger.value = now
+            if (updated.timerStatus == RestTimerStatus.RUNNING) {
+                scheduleAlarmAndCheckPermissions(updated.timerDueAtEpochMs)
+            }
+        }
+    }
+
+    /**
+     * Updates default rest duration in DataStore without modifying a currently running timer (PRD §5.6).
+     */
+    fun onApplyDefaultRestDuration(seconds: Int) {
+        viewModelScope.launch {
+            val safe = seconds.coerceIn(
+                WorkoutSessionEngine.MIN_REST_DURATION_SECONDS,
+                WorkoutSessionEngine.MAX_REST_DURATION_SECONDS,
+            )
+            preferencesRepository.setDefaultRestDurationSeconds(safe)
+            overlayFlow.update {
+                it.copy(userMessage = "Default rest timer set to ${formatPresetLabel(safe)}.")
+            }
+        }
+    }
+
+    fun onConsumeMessages() {
+        overlayFlow.update { it.copy(userMessage = null, errorMessage = null) }
+    }
+
+    private suspend fun flushPendingNote() {
+        noteSaveJob?.cancel()
+        val note = localNoteFlow.value
+        if (note != null) {
+            persistNoteNow(note)
+        }
+    }
+
+    private suspend fun scheduleAlarmAndCheckPermissions(dueAtEpochMs: Long?) {
+        if (dueAtEpochMs == null) return
+        val mode = restTimerScheduler.schedule(dueAtEpochMs)
+        val hasNotif = restTimerScheduler.hasNotificationPermission()
+        val exactAvailable = restTimerScheduler.canScheduleExactAlarms()
+        overlayFlow.update {
+            it.copy(
+                isExactAlarmAvailable = exactAvailable,
+                hasNotificationPermission = hasNotif,
+                showInexactFallbackNotice = mode == RestTimerScheduleMode.INEXACT_FALLBACK,
+            )
+        }
+        if (!hasNotif && !notificationRequestedThisSession) {
+            notificationRequestedThisSession = true
+            _events.emit(ActiveWorkoutEvent.RequestNotificationPermission)
+        }
+    }
+
+    private fun setError(message: String) {
+        overlayFlow.update { it.copy(errorMessage = message) }
+    }
+
+    private fun buildInitialRawInputs(set: ActiveDraftSet, unit: WeightUnit): RawSetInputs =
+        RawSetInputs(
+            weightText = set.weightMg?.let { SetInputValidator.formatWeightValue(it, unit) }.orEmpty(),
+            repsText = set.reps?.toString().orEmpty(),
+            durationText = set.durationSeconds?.let { SetInputValidator.formatDurationMmSs(it) }.orEmpty(),
+        )
+
+    private data class UiExtras(
+        val rawInputs: Map<String, RawSetInputs>,
+        val prevPerf: Map<String, WorkoutSessionExercise>,
+        val overlay: OverlayState,
+        val lastDeleted: DeletedSetSnapshot?,
+        val localNote: String?,
+    )
+
+    companion object {
+        fun formatPresetLabel(seconds: Int): String = when {
+            seconds < 120 -> "${seconds}s"
+            seconds % 60 == 0 -> "${seconds / 60}m"
+            else -> SetInputValidator.formatDurationMmSs(seconds)
+        }
+    }
+}

@@ -21,8 +21,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ListAlt
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -49,14 +50,18 @@ import com.cycoel.gymtracker.core.ui.components.CategoryBadgeChip
 import com.cycoel.gymtracker.core.ui.components.ConfirmDeleteDialog
 import com.cycoel.gymtracker.core.ui.components.DeletedBadgeChip
 import com.cycoel.gymtracker.core.ui.components.EmptyStateCard
+import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
 import com.cycoel.gymtracker.domain.model.EntityLifecycle
 import com.cycoel.gymtracker.domain.model.WorkoutPlan
 
 @Composable
 fun PlansTabContent(
     uiState: PlansUiState,
+    activeDraftPlanName: String?,
     onCreatePlan: () -> Unit,
     onEditPlan: (String) -> Unit,
+    onStartPlan: (String) -> Unit,
+    onResumeWorkout: () -> Unit,
     onArchivePlan: (WorkoutPlan) -> Unit,
     onRestorePlan: (WorkoutPlan) -> Unit,
     onRequestDeletePlan: (WorkoutPlan) -> Unit,
@@ -92,9 +97,57 @@ fun PlansTabContent(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (activeDraftPlanName != null) {
+                    item(key = "active_draft_resume_banner") {
+                        val extendedColors = LocalGymTrackerColors.current
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            colors = CardDefaults.cardColors(containerColor = extendedColors.prContainer),
+                            border = BorderStroke(1.dp, extendedColors.prGold),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Pause,
+                                    contentDescription = null,
+                                    tint = extendedColors.prGold,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Workout paused",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        text = activeDraftPlanName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Button(
+                                    onClick = onResumeWorkout,
+                                    shape = MaterialTheme.shapes.large,
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                ) {
+                                    Text("Resume")
+                                }
+                            }
+                        }
+                    }
+                }
+
                 items(uiState.activePlans, key = { it.id }) { plan ->
                     WorkoutPlanCard(
                         plan = plan,
+                        onStart = { onStartPlan(plan.id) },
                         onEdit = { onEditPlan(plan.id) },
                         onArchive = { onArchivePlan(plan) },
                         onRestore = { onRestorePlan(plan) },
@@ -115,6 +168,7 @@ fun PlansTabContent(
                     items(uiState.archivedPlans, key = { it.id }) { plan ->
                         WorkoutPlanCard(
                             plan = plan,
+                            onStart = { onStartPlan(plan.id) },
                             onEdit = { onEditPlan(plan.id) },
                             onArchive = { onArchivePlan(plan) },
                             onRestore = { onRestorePlan(plan) },
@@ -141,6 +195,7 @@ fun PlansTabContent(
 @Composable
 private fun WorkoutPlanCard(
     plan: WorkoutPlan,
+    onStart: () -> Unit,
     onEdit: () -> Unit,
     onArchive: () -> Unit,
     onRestore: () -> Unit,
@@ -291,25 +346,20 @@ private fun WorkoutPlanCard(
                     Text("Restore Plan")
                 }
             } else {
-                OutlinedButton(
-                    onClick = onEdit,
-                    shape = MaterialTheme.shapes.large,
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.primary,
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                // Matches Figma `1 · Dashboard & Master Data.png` Screen 3:
+                // Active Plan cards feature the full-width primary Start Workout CTA.
+                Button(
+                    onClick = onStart,
+                    shape = MaterialTheme.shapes.large, // 24dp
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(end = 8.dp),
+                        .padding(end = 8.dp)
+                        .height(44.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                    Text(
+                        text = "Start Workout",
+                        fontWeight = FontWeight.SemiBold,
                     )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text("Edit Plan")
                 }
             }
         }

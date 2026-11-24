@@ -1,12 +1,21 @@
 package com.cycoel.gymtracker.domain.repository
 
 import com.cycoel.gymtracker.domain.model.WorkoutSession
+import com.cycoel.gymtracker.domain.model.WorkoutSessionExercise
 import kotlinx.coroutines.flow.Flow
 
 interface WorkoutSessionRepository {
     fun observeAll(): Flow<List<WorkoutSession>>
     fun observeById(sessionId: String): Flow<WorkoutSession?>
     suspend fun getById(sessionId: String): WorkoutSession?
+
+    /**
+     * Returns the most recent saved [WorkoutSessionExercise] containing valid sets for each
+     * requested exerciseId (PRD §5.4: Previous Performance).
+     */
+    suspend fun getPreviousPerformanceByExerciseIds(
+        exerciseIds: List<String>,
+    ): Map<String, WorkoutSessionExercise>
 
     /**
      * Persists a complete WorkoutSession (with exercise snapshots and valid sets) atomically.
