@@ -58,7 +58,7 @@ import com.cycoel.gymtracker.core.ui.components.EmptyStateCard
 import com.cycoel.gymtracker.core.ui.components.ExerciseEditorDialog
 import com.cycoel.gymtracker.core.ui.components.ExerciseTypeChip
 import com.cycoel.gymtracker.core.ui.components.GymTrackerFilterChip
-import com.cycoel.gymtracker.core.ui.components.displayLabel
+import com.cycoel.gymtracker.core.ui.components.localizedLabel
 import com.cycoel.gymtracker.domain.model.EntityLifecycle
 import com.cycoel.gymtracker.domain.model.Exercise
 import com.cycoel.gymtracker.domain.model.ExerciseType
@@ -136,7 +136,7 @@ fun ExercisesTabContent(
                 GymTrackerFilterChip(
                     selected = type in uiState.filter.selectedTypes,
                     onClick = { onToggleTypeFilter(type) },
-                    label = type.displayLabel(),
+                    label = type.localizedLabel(),
                 )
             }
             uiState.categories.forEach { category ->
@@ -260,8 +260,11 @@ fun ExercisesTabContent(
     val pendingDelete = uiState.pendingDeleteExercise
     if (pendingDelete != null) {
         ConfirmDeleteDialog(
-            title = "Delete \"${pendingDelete.name}\"?",
-            message = "This removes the exercise from active management. If it is still referenced by existing plans or workout history, a historical reference is preserved so your data stays intact.",
+            title = tr("Hapus \"${pendingDelete.name}\"?", "Delete \"${pendingDelete.name}\"?"),
+            message = tr(
+                "Ini menghapus exercise dari daftar aktif. Jika masih digunakan pada plan atau histori latihan, referensi historis tetap dipertahankan agar data Anda tetap utuh.",
+                "This removes the exercise from active management. If it is still referenced by existing plans or workout history, a historical reference is preserved so your data stays intact.",
+            ),
             onConfirm = onConfirmDeleteExercise,
             onDismiss = onDismissDeleteExercise,
         )
@@ -320,11 +323,11 @@ private fun ExerciseItemCard(
                 Box {
                     IconButton(
                         onClick = { menuExpanded = true },
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(44.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
-                            contentDescription = "More options for ${exercise.name}",
+                            contentDescription = tr("Opsi lainnya untuk ${exercise.name}", "More options for ${exercise.name}"),
                         )
                     }
                     DropdownMenu(
@@ -332,7 +335,7 @@ private fun ExerciseItemCard(
                         onDismissRequest = { menuExpanded = false },
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Edit") },
+                            text = { Text(tr("Edit", "Edit")) },
                             onClick = {
                                 menuExpanded = false
                                 onEdit()
@@ -340,7 +343,7 @@ private fun ExerciseItemCard(
                         )
                         if (isArchived) {
                             DropdownMenuItem(
-                                text = { Text("Restore") },
+                                text = { Text(tr("Pulihkan", "Restore")) },
                                 onClick = {
                                     menuExpanded = false
                                     onRestore()
@@ -348,7 +351,7 @@ private fun ExerciseItemCard(
                             )
                         } else {
                             DropdownMenuItem(
-                                text = { Text("Archive") },
+                                text = { Text(tr("Arsipkan", "Archive")) },
                                 onClick = {
                                     menuExpanded = false
                                     onArchive()
@@ -358,7 +361,7 @@ private fun ExerciseItemCard(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    text = "Delete Permanently",
+                                    text = tr("Hapus Permanen", "Delete Permanently"),
                                     color = MaterialTheme.colorScheme.error,
                                 )
                             },

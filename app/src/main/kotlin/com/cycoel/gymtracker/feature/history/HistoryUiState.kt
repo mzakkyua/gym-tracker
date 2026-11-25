@@ -1,12 +1,15 @@
 package com.cycoel.gymtracker.feature.history
 
+import com.cycoel.gymtracker.core.i18n.AppLocaleManager
 import com.cycoel.gymtracker.domain.history.HistoryFilterCriteria
 import com.cycoel.gymtracker.domain.history.HistoryFilterOption
 import com.cycoel.gymtracker.domain.history.HistorySortOrder
 import com.cycoel.gymtracker.domain.history.PendingUndoDeletion
+import com.cycoel.gymtracker.domain.model.AppLanguage
 import com.cycoel.gymtracker.domain.model.ListViewMode
 import com.cycoel.gymtracker.domain.model.WeightUnit
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 data class HistorySessionItemUi(
     val sessionId: String,
@@ -49,20 +52,25 @@ data class HistoryUiState(
         }
 }
 
-fun HistorySortOrder.displayLabel(): String = when (this) {
-    HistorySortOrder.NEWEST_FIRST -> "Newest First"
-    HistorySortOrder.OLDEST_FIRST -> "Oldest First"
-    HistorySortOrder.DURATION -> "Duration"
-    HistorySortOrder.TOTAL_VOLUME -> "Total Volume"
+fun HistorySortOrder.displayLabel(language: AppLanguage = AppLanguage.ENGLISH): String = when (this) {
+    HistorySortOrder.NEWEST_FIRST -> AppLocaleManager.pick(language, "Terbaru", "Newest First")
+    HistorySortOrder.OLDEST_FIRST -> AppLocaleManager.pick(language, "Terlama", "Oldest First")
+    HistorySortOrder.DURATION -> AppLocaleManager.pick(language, "Durasi Terlama", "Duration")
+    HistorySortOrder.TOTAL_VOLUME -> AppLocaleManager.pick(language, "Volume Tertinggi", "Total Volume")
 }
 
-fun formatCompactDateRange(startDate: LocalDate?, endDate: LocalDate?): String? {
+fun formatCompactDateRange(
+    startDate: LocalDate?,
+    endDate: LocalDate?,
+    language: AppLanguage = AppLanguage.ENGLISH,
+): String? {
     if (startDate == null && endDate == null) return null
-    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH)
+    val locale = AppLocaleManager.javaLocale(language)
+    val fmt = DateTimeFormatter.ofPattern("d MMM", locale)
     return when {
         startDate != null && endDate != null && startDate == endDate -> startDate.format(fmt)
         startDate != null && endDate != null -> "${startDate.format(fmt)}–${endDate.format(fmt)}"
-        startDate != null -> "From ${startDate.format(fmt)}"
-        else -> "Until ${endDate!!.format(fmt)}"
+        startDate != null -> AppLocaleManager.pick(language, "Dari ${startDate.format(fmt)}", "From ${startDate.format(fmt)}")
+        else -> AppLocaleManager.pick(language, "Hingga ${endDate!!.format(fmt)}", "Until ${endDate!!.format(fmt)}")
     }
 }

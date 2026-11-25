@@ -1,5 +1,7 @@
 package com.cycoel.gymtracker.feature.session
 
+import com.cycoel.gymtracker.core.i18n.AppLocaleManager
+import com.cycoel.gymtracker.core.i18n.LocalAppLanguage
 import com.cycoel.gymtracker.core.i18n.tr
 
 import android.Manifest
@@ -120,6 +122,7 @@ fun ActiveWorkoutScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val appLanguage = LocalAppLanguage.current
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -151,11 +154,15 @@ fun ActiveWorkoutScreen(
         }
     }
 
-    LaunchedEffect(uiState.userMessage, uiState.errorMessage, uiState.canUndoDeleteSet) {
+    LaunchedEffect(uiState.userMessage, uiState.errorMessage, uiState.canUndoDeleteSet, appLanguage) {
         val message = uiState.errorMessage ?: uiState.userMessage ?: return@LaunchedEffect
-        val actionLabel = if (uiState.errorMessage == null && uiState.canUndoDeleteSet) "Undo" else null
+        val actionLabel = if (uiState.errorMessage == null && uiState.canUndoDeleteSet) {
+            AppLocaleManager.pick(appLanguage, "Urungkan", "Undo")
+        } else {
+            null
+        }
         val result = snackbarHostState.showSnackbar(
-            message = message,
+            message = AppLocaleManager.localizeDomainError(message, appLanguage),
             actionLabel = actionLabel,
             duration = SnackbarDuration.Short,
         )
@@ -233,7 +240,7 @@ fun ActiveWorkoutScreen(
                             IconButton(onClick = viewModel::onRequestDiscard) {
                                 Icon(
                                     imageVector = Icons.Default.DeleteOutline,
-                                    contentDescription = "Discard Workout",
+                                    contentDescription = tr("Buang Latihan", "Discard Workout"),
                                     tint = MaterialTheme.colorScheme.error,
                                 )
                             }
@@ -280,7 +287,7 @@ fun ActiveWorkoutScreen(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "No active workout",
+                            text = tr("Tidak ada latihan aktif", "No active workout"),
                             style = MaterialTheme.typography.titleLarge,
                         )
                         Spacer(modifier = Modifier.height(12.dp))
@@ -288,7 +295,7 @@ fun ActiveWorkoutScreen(
                             onClick = onNavigateAfterDiscard,
                             shape = MaterialTheme.shapes.large,
                         ) {
-                            Text("Back to Plans")
+                            Text(tr("Kembali ke Plan", "Back to Plans"))
                         }
                     }
                 }
@@ -353,7 +360,7 @@ fun ActiveWorkoutScreen(
                         ) {
                             TextButton(onClick = viewModel::onRequestDiscard) {
                                 Text(
-                                    text = "Discard Workout",
+                                    text = tr("Buang Latihan", "Discard Workout"),
                                     color = MaterialTheme.colorScheme.error,
                                     fontWeight = FontWeight.Medium,
                                 )
@@ -412,13 +419,16 @@ fun ActiveWorkoutScreen(
             onDismissRequest = viewModel::onContinueCurrentRestTimer,
             title = {
                 Text(
-                    text = "Rest timer already running",
+                    text = tr("Rest timer sedang berjalan", "Rest timer already running"),
                     style = MaterialTheme.typography.titleLarge,
                 )
             },
             text = {
                 Text(
-                    text = "Do you want to restart the rest timer or continue the current countdown?",
+                    text = tr(
+                        "Apakah Anda ingin memulai ulang rest timer atau melanjutkan hitungan mundur saat ini?",
+                        "Do you want to restart the rest timer or continue the current countdown?",
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -427,7 +437,7 @@ fun ActiveWorkoutScreen(
                     onClick = viewModel::onConfirmRestartRestTimer,
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Restart Timer")
+                    Text(tr("Mulai Ulang", "Restart Timer"))
                 }
             },
             dismissButton = {
@@ -435,7 +445,7 @@ fun ActiveWorkoutScreen(
                     onClick = viewModel::onContinueCurrentRestTimer,
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Continue Current Timer")
+                    Text(tr("Lanjutkan Timer", "Continue Current Timer"))
                 }
             },
         )
@@ -453,13 +463,16 @@ fun ActiveWorkoutScreen(
             onDismissRequest = viewModel::onDismissPauseToLeave,
             title = {
                 Text(
-                    text = "Workout in progress",
+                    text = tr("Latihan sedang berlangsung", "Workout in progress"),
                     style = MaterialTheme.typography.titleLarge,
                 )
             },
             text = {
                 Text(
-                    text = "Pause your workout to unlock navigation. Active Duration and the Rest Timer will pause until you resume.",
+                    text = tr(
+                        "Jeda latihan untuk membuka navigasi. Durasi Aktif dan Rest Timer akan ikut dijeda hingga Anda melanjutkannya.",
+                        "Pause your workout to unlock navigation. Active Duration and the Rest Timer will pause until you resume.",
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -468,12 +481,12 @@ fun ActiveWorkoutScreen(
                     onClick = viewModel::onPauseWorkout,
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Pause Workout")
+                    Text(tr("Jeda Latihan", "Pause Workout"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = viewModel::onDismissPauseToLeave) {
-                    Text("Stay in Workout")
+                    Text(tr("Tetap di Latihan", "Stay in Workout"))
                 }
             },
         )
@@ -521,9 +534,14 @@ private fun ActiveExerciseCard(
             }
 
             if (exercise.previousPerformanceText != null) {
+                val localizedPrev = if (exercise.previousPerformanceText.startsWith("Previous:")) {
+                    tr("Sebelumnya:", "Previous:") + exercise.previousPerformanceText.removePrefix("Previous:")
+                } else {
+                    exercise.previousPerformanceText
+                }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = exercise.previousPerformanceText,
+                    text = localizedPrev,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -555,7 +573,10 @@ private fun ActiveExerciseCard(
             } else {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "No sets yet. Add a set or leave empty to skip this exercise.",
+                    text = tr(
+                        "Belum ada set. Tambah set atau biarkan kosong untuk melewati exercise ini.",
+                        "No sets yet. Add a set or leave empty to skip this exercise.",
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -572,7 +593,7 @@ private fun ActiveExerciseCard(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(42.dp),
+                    .height(44.dp),
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
@@ -581,7 +602,7 @@ private fun ActiveExerciseCard(
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = "Add Set",
+                    text = tr("Tambah Set", "Add Set"),
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -632,7 +653,7 @@ private fun SetHeaderRow(
                     modifier = Modifier.weight(1.25f),
                 )
                 Text(
-                    text = "LOAD / REPS",
+                    text = tr("BEBAN / REPS", "LOAD / REPS"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -648,7 +669,7 @@ private fun SetHeaderRow(
                     modifier = Modifier.weight(1.1f),
                 )
                 Text(
-                    text = "+ $unitHeader (OPT)",
+                    text = tr("+ $unitHeader (OPS)", "+ $unitHeader (OPT)"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -656,7 +677,7 @@ private fun SetHeaderRow(
                 )
             }
         }
-        Spacer(modifier = Modifier.width(68.dp))
+        Spacer(modifier = Modifier.width(82.dp))
     }
 }
 
@@ -674,6 +695,7 @@ private fun ActiveSetRow(
     onDeleteSet: () -> Unit,
 ) {
     val extendedColors = LocalGymTrackerColors.current
+    val appLanguage = LocalAppLanguage.current
     val setNumber = set.position + 1
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -697,7 +719,7 @@ private fun ActiveSetRow(
                         value = set.weightText,
                         onValueChange = onWeightChange,
                         placeholder = "—",
-                        contentDesc = "Weight for $exerciseName set $setNumber",
+                        contentDesc = tr("Beban untuk $exerciseName set $setNumber", "Weight for $exerciseName set $setNumber"),
                         keyboardType = KeyboardType.Decimal,
                         isError = set.validationError != null,
                         modifier = Modifier.weight(1f),
@@ -706,7 +728,7 @@ private fun ActiveSetRow(
                         value = set.repsText,
                         onValueChange = onRepsChange,
                         placeholder = "—",
-                        contentDesc = "Reps for $exerciseName set $setNumber",
+                        contentDesc = tr("Reps untuk $exerciseName set $setNumber", "Reps for $exerciseName set $setNumber"),
                         keyboardType = KeyboardType.Number,
                         isError = set.validationError != null,
                         modifier = Modifier.weight(1f),
@@ -716,7 +738,7 @@ private fun ActiveSetRow(
                     val mode = set.bodyweightMode ?: BodyweightMode.REPS_ONLY
                     BodyweightModeSelector(
                         mode = mode,
-                        contentDesc = "Bodyweight mode for $exerciseName set $setNumber",
+                        contentDesc = tr("Mode bodyweight untuk $exerciseName set $setNumber", "Bodyweight mode for $exerciseName set $setNumber"),
                         onSelectMode = onBodyweightModeChange,
                         modifier = Modifier.weight(1.25f),
                     )
@@ -725,7 +747,7 @@ private fun ActiveSetRow(
                             value = set.repsText,
                             onValueChange = onRepsChange,
                             placeholder = "Reps",
-                            contentDesc = "Reps for $exerciseName set $setNumber",
+                            contentDesc = tr("Reps untuk $exerciseName set $setNumber", "Reps for $exerciseName set $setNumber"),
                             keyboardType = KeyboardType.Number,
                             isError = set.validationError != null,
                             modifier = Modifier.weight(1.35f),
@@ -740,7 +762,7 @@ private fun ActiveSetRow(
                                 value = set.weightText,
                                 onValueChange = onWeightChange,
                                 placeholder = "$prefix$unitHeader",
-                                contentDesc = "Weight for $exerciseName set $setNumber",
+                                contentDesc = tr("Beban untuk $exerciseName set $setNumber", "Weight for $exerciseName set $setNumber"),
                                 keyboardType = KeyboardType.Decimal,
                                 isError = set.validationError != null,
                                 modifier = Modifier.weight(1f),
@@ -749,7 +771,7 @@ private fun ActiveSetRow(
                                 value = set.repsText,
                                 onValueChange = onRepsChange,
                                 placeholder = "Reps",
-                                contentDesc = "Reps for $exerciseName set $setNumber",
+                                contentDesc = tr("Reps untuk $exerciseName set $setNumber", "Reps for $exerciseName set $setNumber"),
                                 keyboardType = KeyboardType.Number,
                                 isError = set.validationError != null,
                                 modifier = Modifier.weight(0.85f),
@@ -762,7 +784,7 @@ private fun ActiveSetRow(
                         value = set.durationText,
                         onValueChange = onDurationChange,
                         placeholder = "01:00",
-                        contentDesc = "Duration for $exerciseName set $setNumber",
+                        contentDesc = tr("Durasi untuk $exerciseName set $setNumber", "Duration for $exerciseName set $setNumber"),
                         keyboardType = KeyboardType.Ascii,
                         isError = set.validationError != null,
                         modifier = Modifier.weight(1.1f),
@@ -771,7 +793,7 @@ private fun ActiveSetRow(
                         value = set.weightText,
                         onValueChange = onWeightChange,
                         placeholder = "—",
-                        contentDesc = "Additional weight for $exerciseName set $setNumber",
+                        contentDesc = tr("Beban tambahan untuk $exerciseName set $setNumber", "Additional weight for $exerciseName set $setNumber"),
                         keyboardType = KeyboardType.Decimal,
                         isError = set.validationError != null,
                         modifier = Modifier.weight(0.9f),
@@ -795,9 +817,14 @@ private fun ActiveSetRow(
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             }
+            val completeDesc = if (set.isCompleted) {
+                tr("Set $setNumber selesai untuk $exerciseName", "Completed set $setNumber for $exerciseName")
+            } else {
+                tr("Tandai set $setNumber selesai untuk $exerciseName", "Complete set $setNumber for $exerciseName")
+            }
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(completeBg)
                     .border(
@@ -806,11 +833,7 @@ private fun ActiveSetRow(
                         shape = CircleShape,
                     )
                     .semantics {
-                        contentDescription = if (set.isCompleted) {
-                            "Completed set $setNumber for $exerciseName"
-                        } else {
-                            "Complete set $setNumber for $exerciseName"
-                        }
+                        contentDescription = completeDesc
                     }
                     .clickable(onClick = onToggleComplete),
                 contentAlignment = Alignment.Center,
@@ -825,20 +848,20 @@ private fun ActiveSetRow(
 
             IconButton(
                 onClick = onDeleteSet,
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(36.dp),
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = "Delete set $setNumber for $exerciseName",
+                    contentDescription = tr("Hapus set $setNumber untuk $exerciseName", "Delete set $setNumber for $exerciseName"),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
 
         if (set.validationError != null) {
             Text(
-                text = set.validationError,
+                text = AppLocaleManager.localizeDomainError(set.validationError, appLanguage),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(start = 26.dp, top = 2.dp),
@@ -907,9 +930,9 @@ private fun BodyweightModeSelector(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val shortLabel = when (mode) {
-        BodyweightMode.REPS_ONLY -> "Reps Only"
-        BodyweightMode.ADDED_WEIGHT -> "Added Wt"
-        BodyweightMode.ASSISTED_WEIGHT -> "Assist Wt"
+        BodyweightMode.REPS_ONLY -> tr("Reps Saja", "Reps Only")
+        BodyweightMode.ADDED_WEIGHT -> tr("Beban +", "Added Wt")
+        BodyweightMode.ASSISTED_WEIGHT -> tr("Bantuan -", "Assist Wt")
     }
 
     Box(modifier = modifier) {
@@ -950,21 +973,21 @@ private fun BodyweightModeSelector(
             onDismissRequest = { expanded = false },
         ) {
             DropdownMenuItem(
-                text = { Text("Reps Only") },
+                text = { Text(tr("Reps Saja", "Reps Only")) },
                 onClick = {
                     expanded = false
                     onSelectMode(BodyweightMode.REPS_ONLY)
                 },
             )
             DropdownMenuItem(
-                text = { Text("Added Weight (+)") },
+                text = { Text(tr("Beban Tambahan (+)", "Added Weight (+)")) },
                 onClick = {
                     expanded = false
                     onSelectMode(BodyweightMode.ADDED_WEIGHT)
                 },
             )
             DropdownMenuItem(
-                text = { Text("Assisted Weight (-)") },
+                text = { Text(tr("Beban Bantuan (-)", "Assisted Weight (-)")) },
                 onClick = {
                     expanded = false
                     onSelectMode(BodyweightMode.ASSISTED_WEIGHT)
@@ -996,7 +1019,7 @@ private fun WorkoutNoteCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Workout Note",
+                    text = tr("Catatan Latihan", "Workout Note"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -1010,7 +1033,7 @@ private fun WorkoutNoteCard(
             OutlinedTextField(
                 value = note,
                 onValueChange = onNoteChange,
-                placeholder = { Text("Add optional session notes...") },
+                placeholder = { Text(tr("Tambahkan catatan sesi (opsional)...", "Add optional session notes...")) },
                 minLines = 2,
                 maxLines = 4,
                 shape = RoundedCornerShape(12.dp),
@@ -1072,8 +1095,8 @@ private fun RestTimerPinnedBar(
                     Text(
                         text = when (timer.status) {
                             RestTimerStatus.RUNNING -> "Rest Timer"
-                            RestTimerStatus.PAUSED -> "Rest Timer (Paused)"
-                            RestTimerStatus.FINISHED -> "Rest Finished"
+                            RestTimerStatus.PAUSED -> tr("Rest Timer (Dijeda)", "Rest Timer (Paused)")
+                            RestTimerStatus.FINISHED -> tr("Istirahat Selesai", "Rest Finished")
                             RestTimerStatus.IDLE -> "Rest Timer"
                         },
                         style = MaterialTheme.typography.labelSmall,
@@ -1100,9 +1123,9 @@ private fun RestTimerPinnedBar(
                                 Icons.Default.PlayArrow
                             },
                             contentDescription = if (timer.status == RestTimerStatus.RUNNING) {
-                                "Pause Rest Timer"
+                                tr("Jeda Rest Timer", "Pause Rest Timer")
                             } else {
-                                "Resume Rest Timer"
+                                tr("Lanjutkan Rest Timer", "Resume Rest Timer")
                             },
                             tint = MaterialTheme.colorScheme.primary,
                         )
@@ -1110,14 +1133,14 @@ private fun RestTimerPinnedBar(
                     IconButton(onClick = onSkip) {
                         Icon(
                             imageVector = Icons.Default.SkipNext,
-                            contentDescription = "Skip Rest Timer",
+                            contentDescription = tr("Lewati Rest Timer", "Skip Rest Timer"),
                             tint = MaterialTheme.colorScheme.primary,
                         )
                     }
                     IconButton(onClick = onReset) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Reset Rest Timer",
+                            contentDescription = tr("Reset Rest Timer", "Reset Rest Timer"),
                             tint = MaterialTheme.colorScheme.primary,
                         )
                     }
@@ -1127,7 +1150,7 @@ private fun RestTimerPinnedBar(
                         shape = MaterialTheme.shapes.large,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                     ) {
-                        Text("Start")
+                        Text(tr("Mulai", "Start"))
                     }
                 }
             }
@@ -1195,7 +1218,10 @@ private fun RestTimerSheetContent(
             GymTrackerFilterChip(
                 selected = isPresetCustom,
                 label = if (isPresetCustom) {
-                    "Custom (${SetInputValidator.formatDurationMmSs(timer.configuredDurationSeconds)})"
+                    tr(
+                        "Custom (${SetInputValidator.formatDurationMmSs(timer.configuredDurationSeconds)})",
+                        "Custom (${SetInputValidator.formatDurationMmSs(timer.configuredDurationSeconds)})",
+                    )
                 } else {
                     "Custom"
                 },
@@ -1227,10 +1253,12 @@ private fun RestTimerSheetContent(
             ) {
                 Text(
                     when {
-                        isRunning -> "Pause"
-                        isPaused -> "Resume"
-                        else -> "Start"
+                        isRunning -> tr("Jeda", "Pause")
+                        isPaused -> tr("Lanjut", "Resume")
+                        else -> tr("Mulai", "Start")
                     },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             OutlinedButton(
@@ -1243,7 +1271,7 @@ private fun RestTimerSheetContent(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.weight(1f),
             ) {
-                Text("Skip")
+                Text(tr("Lewati", "Skip"), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             OutlinedButton(
                 onClick = onReset,
@@ -1255,7 +1283,7 @@ private fun RestTimerSheetContent(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.weight(1f),
             ) {
-                Text("Reset")
+                Text("Reset", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
 
@@ -1272,9 +1300,12 @@ private fun RestTimerSheetContent(
                 .fillMaxWidth()
                 .height(46.dp),
         ) {
+            val presetLbl = ActiveWorkoutViewModel.formatPresetLabel(timer.configuredDurationSeconds)
             Text(
-                text = "Apply ${ActiveWorkoutViewModel.formatPresetLabel(timer.configuredDurationSeconds)} as default",
+                text = tr("Jadikan $presetLbl sebagai default", "Apply $presetLbl as default"),
                 fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
@@ -1288,22 +1319,28 @@ private fun RestTimerSheetContent(
                 Column(modifier = Modifier.padding(10.dp)) {
                     if (!timer.isExactAlarmAvailable) {
                         Text(
-                            text = "Exact alarms are disabled; background rest alerts use an approximate fallback.",
+                            text = tr(
+                                "Alarm tepat waktu belum diizinkan; notifikasi istirahat di background memakai perkiraan waktu.",
+                                "Exact alarms are disabled; background rest alerts use an approximate fallback.",
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         TextButton(onClick = onOpenExactAlarmSettings) {
-                            Text("Allow Exact Alarms")
+                            Text(tr("Izinkan Alarm Tepat Waktu", "Allow Exact Alarms"))
                         }
                     }
                     if (!timer.hasNotificationPermission) {
                         Text(
-                            text = "Notification permission is needed to alert you when the app is in the background.",
+                            text = tr(
+                                "Izin notifikasi diperlukan agar alarm istirahat muncul saat aplikasi di background.",
+                                "Notification permission is needed to alert you when the app is in the background.",
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         TextButton(onClick = onRequestNotificationPermission) {
-                            Text("Enable Notifications")
+                            Text(tr("Aktifkan Notifikasi", "Enable Notifications"))
                         }
                     }
                 }
@@ -1312,7 +1349,10 @@ private fun RestTimerSheetContent(
 
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = "Audio, visual, and vibration are configured independently in Settings > Rest Timer.",
+            text = tr(
+                "Audio, visual, dan getar dapat diatur terpisah di Settings > Rest Timer.",
+                "Audio, visual, and vibration are configured independently in Settings > Rest Timer.",
+            ),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -1328,10 +1368,11 @@ private fun CustomRestDurationDialog(
 ) {
     var raw by remember { mutableStateOf(SetInputValidator.formatDurationMmSs(initialSeconds)) }
     var error by remember { mutableStateOf<String?>(null) }
+    val appLanguage = LocalAppLanguage.current
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Custom Rest Duration", style = MaterialTheme.typography.titleLarge) },
+        title = { Text(tr("Durasi Istirahat Kustom", "Custom Rest Duration"), style = MaterialTheme.typography.titleLarge) },
         text = {
             Column {
                 OutlinedTextField(
@@ -1340,7 +1381,7 @@ private fun CustomRestDurationDialog(
                         raw = it
                         error = null
                     },
-                    label = { Text("Duration (mm:ss or seconds)") },
+                    label = { Text(tr("Durasi (mm:ss atau detik)", "Duration (mm:ss or seconds)")) },
                     placeholder = { Text("02:30") },
                     singleLine = true,
                     isError = error != null,
@@ -1353,13 +1394,24 @@ private fun CustomRestDurationDialog(
             Button(
                 onClick = {
                     when (val parsed = SetInputValidator.parseDurationSeconds(raw)) {
-                        DurationParseResult.Empty -> error = "Enter a duration."
-                        is DurationParseResult.Invalid -> error = parsed.reason
+                        DurationParseResult.Empty -> error = AppLocaleManager.pick(
+                            appLanguage,
+                            "Masukkan durasi.",
+                            "Enter a duration.",
+                        )
+                        is DurationParseResult.Invalid -> error = AppLocaleManager.localizeDomainError(
+                            parsed.reason,
+                            appLanguage,
+                        )
                         is DurationParseResult.Valid -> {
                             if (parsed.durationSeconds < WorkoutSessionEngine.MIN_REST_DURATION_SECONDS ||
                                 parsed.durationSeconds > WorkoutSessionEngine.MAX_REST_DURATION_SECONDS
                             ) {
-                                error = "Enter between 5 seconds and 60 minutes."
+                                error = AppLocaleManager.pick(
+                                    appLanguage,
+                                    "Masukkan antara 5 detik hingga 60 menit.",
+                                    "Enter between 5 seconds and 60 minutes.",
+                                )
                             } else {
                                 onConfirm(parsed.durationSeconds)
                             }
@@ -1368,12 +1420,12 @@ private fun CustomRestDurationDialog(
                 },
                 shape = MaterialTheme.shapes.large,
             ) {
-                Text("Set Duration")
+                Text(tr("Atur Durasi", "Set Duration"))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(tr("Batal", "Cancel"))
             }
         },
     )
@@ -1392,6 +1444,7 @@ private fun PausedWorkoutContent(
 ) {
     val extendedColors = LocalGymTrackerColors.current
     val unitLabel = SetInputValidator.unitLabel(uiState.weightUnit)
+    val notFilledLabel = tr("belum diisi", "not filled")
 
     LazyColumn(
         modifier = modifier,
@@ -1419,15 +1472,19 @@ private fun PausedWorkoutContent(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Workout paused",
+                            text = tr("Latihan dijeda", "Workout paused"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                     Spacer(modifier = Modifier.height(6.dp))
+                    val elapsedText = SetInputValidator.formatElapsedDuration(uiState.activeDurationSeconds)
                     Text(
-                        text = "Active Duration ${SetInputValidator.formatElapsedDuration(uiState.activeDurationSeconds)} and Rest Timer are paused. Data is read-only until Resume.",
+                        text = tr(
+                            "Durasi Aktif $elapsedText dan Rest Timer sedang dijeda. Data bersifat hanya-baca sampai Anda melanjutkan.",
+                            "Active Duration $elapsedText and Rest Timer are paused. Data is read-only until Resume.",
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -1440,7 +1497,7 @@ private fun PausedWorkoutContent(
                             .height(48.dp),
                     ) {
                         Text(
-                            text = "Resume Workout",
+                            text = tr("Lanjutkan Latihan", "Resume Workout"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -1469,7 +1526,7 @@ private fun PausedWorkoutContent(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     exercise.sets.forEach { set ->
-                        val summary = formatReadOnlySetPreview(exercise.type, set, unitLabel)
+                        val summary = formatReadOnlySetPreview(exercise.type, set, unitLabel, notFilledLabel)
                         Text(
                             text = "✓ Set ${set.position + 1} · $summary",
                             style = MaterialTheme.typography.bodyMedium,
@@ -1487,7 +1544,10 @@ private fun PausedWorkoutContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "Navigation is unlocked while paused. Closing the app? Draft is autosaved and can be Resumed or Discarded.",
+                    text = tr(
+                        "Navigasi dibuka saat latihan dijeda. Menutup aplikasi? Draft tersimpan otomatis dan bisa dilanjutkan atau dibuang.",
+                        "Navigation is unlocked while paused. Closing the app? Draft is autosaved and can be Resumed or Discarded.",
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -1496,7 +1556,7 @@ private fun PausedWorkoutContent(
                 Spacer(modifier = Modifier.height(8.dp))
                 TextButton(onClick = onRequestDiscard) {
                     Text(
-                        text = "Discard Workout",
+                        text = tr("Buang Latihan", "Discard Workout"),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -1509,27 +1569,28 @@ private fun formatReadOnlySetPreview(
     type: ExerciseType,
     set: ActiveSetUi,
     unitLabel: String,
+    notFilledLabel: String,
 ): String = when (type) {
     ExerciseType.WEIGHTED -> {
         if (set.weightText.isBlank() && set.repsText.isBlank()) {
-            "not filled"
+            notFilledLabel
         } else {
             "${set.weightText.ifBlank { "—" }} $unitLabel × ${set.repsText.ifBlank { "—" }}"
         }
     }
     ExerciseType.BODYWEIGHT -> {
         when (set.bodyweightMode ?: BodyweightMode.REPS_ONLY) {
-            BodyweightMode.REPS_ONLY -> if (set.repsText.isBlank()) "not filled" else "${set.repsText} reps"
+            BodyweightMode.REPS_ONLY -> if (set.repsText.isBlank()) notFilledLabel else "${set.repsText} reps"
             BodyweightMode.ADDED_WEIGHT -> {
                 if (set.weightText.isBlank() && set.repsText.isBlank()) {
-                    "not filled"
+                    notFilledLabel
                 } else {
                     "+${set.weightText.ifBlank { "—" }} $unitLabel × ${set.repsText.ifBlank { "—" }}"
                 }
             }
             BodyweightMode.ASSISTED_WEIGHT -> {
                 if (set.weightText.isBlank() && set.repsText.isBlank()) {
-                    "not filled"
+                    notFilledLabel
                 } else {
                     "-${set.weightText.ifBlank { "—" }} $unitLabel × ${set.repsText.ifBlank { "—" }}"
                 }
@@ -1538,7 +1599,7 @@ private fun formatReadOnlySetPreview(
     }
     ExerciseType.DURATION -> {
         if (set.durationText.isBlank()) {
-            "not filled"
+            notFilledLabel
         } else {
             val extra = set.weightText.takeIf { it.isNotBlank() }?.let { " (+$it $unitLabel)" }.orEmpty()
             "${set.durationText}$extra"
@@ -1559,7 +1620,7 @@ fun DiscardWorkoutDialog(
         onDismissRequest = onKeepWorkout,
         title = {
             Text(
-                text = "Discard this workout?",
+                text = tr("Buang latihan ini?", "Discard this workout?"),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
@@ -1567,7 +1628,10 @@ fun DiscardWorkoutDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Draft is permanently deleted and will not be included in History, statistics, or PRs.",
+                    text = tr(
+                        "Draft akan dihapus permanen dan tidak akan masuk ke History, statistik, maupun PR.",
+                        "Draft is permanently deleted and will not be included in History, statistics, or PRs.",
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1583,7 +1647,7 @@ fun DiscardWorkoutDialog(
                         .fillMaxWidth()
                         .height(46.dp),
                 ) {
-                    Text("Keep Workout", fontWeight = FontWeight.SemiBold)
+                    Text(tr("Pertahankan Latihan", "Keep Workout"), fontWeight = FontWeight.SemiBold)
                 }
                 Button(
                     onClick = onDiscardPermanently,
@@ -1596,7 +1660,7 @@ fun DiscardWorkoutDialog(
                         .fillMaxWidth()
                         .height(46.dp),
                 ) {
-                    Text("Discard Permanently", fontWeight = FontWeight.SemiBold)
+                    Text(tr("Buang Permanen", "Discard Permanently"), fontWeight = FontWeight.SemiBold)
                 }
             }
         },

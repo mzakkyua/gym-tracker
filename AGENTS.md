@@ -9,8 +9,8 @@ Compact source-of-truth brief for any AI coding agent working on **Gym Tracker**
 - **App:** Gym Tracker (`com.cycoel.gymtracker`; debug suffix `.debug`)
 - **Platform & SDK:** Android Native, Kotlin, Jetpack Compose (Material 3 + bundled Inter font), `minSdk = 26`, `targetSdk = 36`, `compileSdk = 36`, `versionName = 0.1.0` (`versionCode = 1`)
 - **Stack:** Room SQLite (`SCHEMA_VERSION = 1`, 12 entities, exported `app/schemas/com.cycoel.gymtracker.data.local.database.GymTrackerDatabase/1.json`), DataStore Preferences, Hilt, WorkManager, Navigation Compose, `kotlinx-serialization-json`, custom Compose `Canvas` charts, custom streaming OOXML `.xlsx` writer
-- **Status:** **MVP Milestones M0–M8 Completed** (commit `b7991c2`, `101/101` JVM/Robolectric tests, `3/3` API 36 instrumented tests, `lintDebug` & `lintRelease` 0 errors, R8 release APK `2.7 MB`)
-- **Known Post-MVP Polish Candidates:** Complete remaining M2–M5 Indonesian string polish, final adaptive app icon & release signing config, physical multi-OEM device testing.
+- **Status:** **MVP Milestones M0–M8 + Post-MVP Polish Completed** (`106/106` JVM/Robolectric tests across 30 suites, `3/3` API 36 instrumented tests, `lintDebug` & `lintRelease` 0 errors, R8 release APK `2.7 MB`, release `.aab` `6.0 MB`, full M0–M7 ID/EN localization, final adaptive + monochrome launcher icon, conditional release signing config)
+- **Known Post-MVP Next Steps:** Physical multi-OEM device testing (Android 8–14), upload keystore generation & Play Store listing assets, or v0.2+ feature roadmap.
 
 ---
 

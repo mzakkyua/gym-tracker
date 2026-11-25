@@ -70,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cycoel.gymtracker.core.i18n.LocalAppLanguage
 import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.components.CompactChip
 import com.cycoel.gymtracker.core.ui.components.ConfirmDeleteDialog
@@ -103,6 +104,7 @@ fun HistoryScreen(
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val appLanguage = LocalAppLanguage.current
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -120,13 +122,13 @@ fun HistoryScreen(
                     IconButton(onClick = onOpenCalendar) {
                         Icon(
                             imageVector = Icons.Default.CalendarMonth,
-                            contentDescription = "Open Calendar",
+                            contentDescription = tr("Buka Kalender", "Open Calendar"),
                         )
                     }
                     IconButton(onClick = viewModel::onOpenSortDialog) {
                         Icon(
                             imageVector = Icons.Default.Tune,
-                            contentDescription = "Sort and filter options",
+                            contentDescription = tr("Opsi urutan dan filter", "Sort and filter options"),
                         )
                     }
                     IconButton(onClick = viewModel::onToggleViewMode) {
@@ -137,9 +139,9 @@ fun HistoryScreen(
                                 Icons.Default.GridView
                             },
                             contentDescription = if (uiState.viewMode == ListViewMode.CARD) {
-                                "Switch to List View"
+                                tr("Ubah ke tampilan daftar", "Switch to List View")
                             } else {
-                                "Switch to Card View"
+                                tr("Ubah ke tampilan kartu", "Switch to Card View")
                             },
                         )
                     }
@@ -195,6 +197,7 @@ fun HistoryScreen(
                 val dateLabel = formatCompactDateRange(
                     uiState.criteria.startDate,
                     uiState.criteria.endDate,
+                    appLanguage,
                 ) ?: tr("Tanggal", "Date")
 
                 LazyRow(
@@ -352,9 +355,12 @@ fun HistoryScreen(
     val deleteTarget = uiState.deleteConfirmTarget
     if (deleteTarget != null) {
         ConfirmDeleteDialog(
-            title = "Delete workout?",
-            message = "Delete \"${deleteTarget.planName}\" (${deleteTarget.formattedDate})? Master plans, exercises, and categories will not be deleted. Statistics and Personal Records will recalculate.",
-            confirmLabel = "Delete",
+            title = tr("Hapus latihan?", "Delete workout?"),
+            message = tr(
+                "Hapus \"${deleteTarget.planName}\" (${deleteTarget.formattedDate})? Master plan, exercise, dan category tidak ikut terhapus. Statistik dan Personal Records akan dihitung ulang.",
+                "Delete \"${deleteTarget.planName}\" (${deleteTarget.formattedDate})? Master plans, exercises, and categories will not be deleted. Statistics and Personal Records will recalculate.",
+            ),
+            confirmLabel = tr("Hapus", "Delete"),
             onConfirm = viewModel::onConfirmDelete,
             onDismiss = viewModel::onDismissDialogs,
         )
@@ -371,8 +377,8 @@ fun HistoryScreen(
 
     if (uiState.showPlanFilterDialog) {
         SingleOptionFilterDialog(
-            title = "Filter by Plan",
-            allLabel = "All Plans",
+            title = tr("Filter berdasarkan Plan", "Filter by Plan"),
+            allLabel = tr("Semua Plan", "All Plans"),
             options = uiState.availablePlans,
             selectedKey = uiState.criteria.selectedPlanKey,
             searchable = false,
@@ -383,8 +389,8 @@ fun HistoryScreen(
 
     if (uiState.showExerciseFilterDialog) {
         SingleOptionFilterDialog(
-            title = "Filter by Exercise",
-            allLabel = "All Exercises",
+            title = tr("Filter berdasarkan Exercise", "Filter by Exercise"),
+            allLabel = tr("Semua Exercise", "All Exercises"),
             options = uiState.availableExercises,
             selectedKey = uiState.criteria.selectedExerciseKey,
             searchable = true,
@@ -423,14 +429,14 @@ fun UndoDeleteBanner(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "Workout deleted",
+                text = tr("Latihan dihapus", "Workout deleted"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.inverseOnSurface,
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onUndo) {
                 Text(
-                    text = "Undo (${undo.remainingSeconds}s)",
+                    text = tr("Urungkan (${undo.remainingSeconds}d)", "Undo (${undo.remainingSeconds}s)"),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.inversePrimary,
@@ -495,11 +501,11 @@ private fun HistorySessionCard(
                 Box {
                     IconButton(
                         onClick = { menuExpanded = true },
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(44.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
-                            contentDescription = "More actions for ${item.planName}",
+                            contentDescription = tr("Opsi lainnya untuk ${item.planName}", "More actions for ${item.planName}"),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
                         )
@@ -509,7 +515,7 @@ private fun HistorySessionCard(
                         onDismissRequest = { menuExpanded = false },
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Edit Workout") },
+                            text = { Text(tr("Edit Latihan", "Edit Workout")) },
                             leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -517,7 +523,7 @@ private fun HistorySessionCard(
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                            text = { Text(tr("Hapus", "Delete"), color = MaterialTheme.colorScheme.error) },
                             leadingIcon = {
                                 Icon(
                                     Icons.Default.DeleteOutline,
@@ -615,13 +621,13 @@ private fun HistorySessionListRow(
             Box {
                 IconButton(
                     onClick = { menuExpanded = true },
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier.size(44.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
-                        contentDescription = "More actions for ${item.planName}",
+                        contentDescription = tr("Opsi lainnya untuk ${item.planName}", "More actions for ${item.planName}"),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 DropdownMenu(
@@ -629,7 +635,7 @@ private fun HistorySessionListRow(
                     onDismissRequest = { menuExpanded = false },
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Edit Workout") },
+                        text = { Text(tr("Edit Latihan", "Edit Workout")) },
                         leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
                         onClick = {
                             menuExpanded = false
@@ -637,7 +643,7 @@ private fun HistorySessionListRow(
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                        text = { Text(tr("Hapus", "Delete"), color = MaterialTheme.colorScheme.error) },
                         leadingIcon = {
                             Icon(
                                 Icons.Default.DeleteOutline,
@@ -686,18 +692,18 @@ private fun DateRangeFilterDialog(
                 },
                 shape = MaterialTheme.shapes.large,
             ) {
-                Text("Apply")
+                Text(tr("Terapkan", "Apply"))
             }
         },
         dismissButton = {
             Row {
                 if (currentStart != null || currentEnd != null) {
                     TextButton(onClick = { onApply(null, null) }) {
-                        Text("Clear")
+                        Text(tr("Reset", "Clear"))
                     }
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel")
+                    Text(tr("Batal", "Cancel"))
                 }
             }
         },
@@ -706,7 +712,7 @@ private fun DateRangeFilterDialog(
             state = pickerState,
             title = {
                 Text(
-                    text = "Select date or range",
+                    text = tr("Pilih tanggal atau rentang", "Select date or range"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp),
@@ -748,7 +754,7 @@ private fun SingleOptionFilterDialog(
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
-                        placeholder = { Text("Search exercises across sessions...") },
+                        placeholder = { Text(tr("Cari exercise di seluruh sesi...", "Search exercises across sessions...")) },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -772,7 +778,7 @@ private fun SingleOptionFilterDialog(
                     if (filteredOptions.isEmpty()) {
                         item(key = "empty_options") {
                             Text(
-                                text = "No matching items in history.",
+                                text = tr("Tidak ada item yang cocok di histori.", "No matching items in history."),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(vertical = 12.dp),
@@ -795,7 +801,7 @@ private fun SingleOptionFilterDialog(
                 onClick = onDismiss,
                 shape = MaterialTheme.shapes.large,
             ) {
-                Text("Close")
+                Text(tr("Tutup", "Close"))
             }
         },
     )
@@ -826,7 +832,7 @@ private fun FilterOptionRow(
         if (selected) {
             Icon(
                 imageVector = Icons.Default.Check,
-                contentDescription = "Selected",
+                contentDescription = tr("Dipilih", "Selected"),
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp),
             )
@@ -840,11 +846,12 @@ private fun HistorySortDialog(
     onSelect: (HistorySortOrder) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val appLanguage = LocalAppLanguage.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Sort History",
+                text = tr("Urutkan History", "Sort History"),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
@@ -865,7 +872,7 @@ private fun HistorySortDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = order.displayLabel(),
+                            text = order.displayLabel(appLanguage),
                             style = MaterialTheme.typography.bodyLarge,
                         )
                     }
@@ -877,7 +884,7 @@ private fun HistorySortDialog(
                 onClick = onDismiss,
                 shape = MaterialTheme.shapes.large,
             ) {
-                Text("Close")
+                Text(tr("Tutup", "Close"))
             }
         },
     )

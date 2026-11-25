@@ -1,3 +1,5 @@
+import java.io.FileInputStream
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -9,6 +11,29 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
 }
+
+// Optional release signing credentials loaded from untracked keystore.properties
+// or environment variables (never committed to Git). Falls back cleanly to unsigned release builds.
+val keystoreProperties = Properties().apply {
+    val propsFile = rootProject.file("keystore.properties")
+    if (propsFile.isFile) {
+        FileInputStream(propsFile).use { load(it) }
+    }
+}
+
+fun resolveSigningValue(propKey: String, envKey: String): String? =
+    keystoreProperties.getProperty(propKey)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: System.getenv(envKey)?.trim()?.takeIf { it.isNotEmpty() }
+
+val releaseStorePath = resolveSigningValue("storeFile", "GYMTRACKER_KEYSTORE_FILE")
+val releaseStorePassword = resolveSigningValue("storePassword", "GYMTRACKER_KEYSTORE_PASSWORD")
+val releaseKeyAlias = resolveSigningValue("keyAlias", "GYMTRACKER_KEY_ALIAS")
+val releaseKeyPassword = resolveSigningValue("keyPassword", "GYMTRACKER_KEY_PASSWORD")
+val releaseKeystoreFile = releaseStorePath?.let { file(it) }
+val hasReleaseSigningConfig = releaseKeystoreFile?.isFile == true &&
+    !releaseStorePassword.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank()
 
 android {
     namespace = "com.cycoel.gymtracker"
@@ -28,10 +53,24 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasReleaseSigningConfig) {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            if (hasReleaseSigningConfig) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

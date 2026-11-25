@@ -37,16 +37,17 @@
 
 ## 2. Executed Verification Commands & Results
 
-1. **Full Build, Unit/Integration Tests, and Lint (Debug + R8 Release):**
+1. **Full Build, Unit/Integration Tests, Bundle, and Lint (Debug + R8 Release):**
    ```bash
-   ./gradlew assembleDebug assembleRelease testDebugUnitTest lintDebug lintRelease --no-daemon
+   ./gradlew assembleDebug assembleRelease bundleRelease testDebugUnitTest lintDebug lintRelease --no-daemon
    ```
    - **Result:** `BUILD SUCCESSFUL` (0 compiler warnings, 0 lint errors in both `lintDebug` and `lintRelease`).
-   - **Unit & Robolectric Integration Tests:** **101/101 passed, 0 failed, 0 errors, 0 skipped** across **29 test suites** (including multi-SDK Robolectric API 26, API 31, API 33, API 34 compatibility tests and 1,000-session / 10,000-set scale benchmark).
+   - **Unit & Robolectric Integration Tests:** **106/106 passed, 0 failed, 0 errors, 0 skipped** across **30 test suites** (including multi-SDK Robolectric API 26, API 31, API 33, API 34 compatibility tests, 1,000-session / 10,000-set scale benchmark, and ID/EN localization & structured validation tests).
    - **Artifacts Generated:**
      - Debug APK: `app/build/outputs/apk/debug/app-debug.apk` (`20 MB`)
-     - Release APK (R8 minified & resource-shrunk, unsigned): `app/build/outputs/apk/release/app-release-unsigned.apk` (`2.7 MB`)
-     - R8 Mapping File: `app/build/outputs/mapping/release/mapping.txt` (`51 MB`)
+     - Release APK (R8 minified & resource-shrunk): `app/build/outputs/apk/release/app-release-unsigned.apk` (`2.7 MB`; automatically signed as `app-release.apk` when signing credentials are supplied)
+     - Release Android App Bundle: `app/build/outputs/bundle/release/app-release.aab` (`6.0 MB`)
+     - R8 Mapping File: `app/build/outputs/mapping/release/mapping.txt`
 
 2. **On-Device Instrumented Tests (`gymtracker_api36_lite` AVD, Android 16 / API 36):**
    ```bash
@@ -83,7 +84,7 @@ Release builds use R8 code shrinking (`isMinifyEnabled = true`), resource shrink
      -keyalg RSA -keysize 2048 -validity 10000 \
      -alias gymtracker-upload
    ```
-2. Provide signing credentials via environment variables or an untracked `keystore.properties` file (never tracked in Git) or sign the unsigned artifact post-build using `apksigner` / `jarsigner`:
+2. Copy `keystore.properties.example` to `keystore.properties` (gitignored) in the repository root and fill in your local paths/passwords, **or** export environment variables (`GYMTRACKER_KEYSTORE_FILE`, `GYMTRACKER_KEYSTORE_PASSWORD`, `GYMTRACKER_KEY_ALIAS`, `GYMTRACKER_KEY_PASSWORD`). `app/build.gradle.kts` automatically activates the `release` `signingConfig` when all four values are present and the keystore file exists, and falls back cleanly to unsigned artifacts otherwise. You can also sign an unsigned APK post-build with `apksigner`:
    ```bash
    # Example APK signing with Android Build Tools apksigner
    apksigner sign \
@@ -110,5 +111,5 @@ Release builds use R8 code shrinking (`isMinifyEnabled = true`), resource shrink
    - `android:allowBackup="false"`, `res/xml/backup_rules.xml`, and `res/xml/data_extraction_rules.xml` explicitly exclude Room databases, DataStore preferences, and internal backups from Android cloud backup and D2D transfer. Users migrate data via in-app Manual Backup & Restore.
 5. **Emulator API Level Coverage in Local Environment:**
    - Only the Android 16 (API 36) AVD system image (`gymtracker_api36_lite`) was available in the local SDK environment; therefore on-device instrumented and E2E tests ran on API 36, while API 26, API 31, API 33, and API 34 platform behaviors (exact alarms, `POST_NOTIFICATIONS`, NotificationChannels, localization, Room SQLite) were verified via Robolectric multi-SDK unit/integration tests (`ReleaseQaApiCompatibilityTest`). Physical device spot-checks on Android 8–14 remain recommended before store release.
-6. **Final Branding & Play Store Metadata (PRD §11):**
-   - Package ID (`com.cycoel.gymtracker`), adaptive launcher icon, signing keystore, and Play Store listing assets remain at MVP engineering defaults (`0.1.0`) pending Product Owner release sign-off.
+6. **Play Store Metadata & Upload Keystore (PRD §11):**
+   - Package ID (`com.cycoel.gymtracker`), version (`0.1.0`, `versionCode = 1`), final vector adaptive launcher icon + Android 13+ monochrome themed icon, and conditional Gradle release signing config are in place; actual upload keystore generation and Play Store listing assets remain outside Git pending distribution sign-off.

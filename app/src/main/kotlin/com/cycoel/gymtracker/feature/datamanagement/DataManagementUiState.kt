@@ -39,6 +39,7 @@ data class DataManagementUiState(
     val busyLabel: String? = null,
     val storedAutoBackupCount: Int = 0,
     val maxAutoBackupCount: Int = 7,
+    val lastSuccessEpochMs: Long? = null,
     val lastSuccessFormatted: String = "No automatic backup yet",
     val lastFailureMessage: String? = null,
     val retryPending: Boolean = false,

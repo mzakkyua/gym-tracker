@@ -2,6 +2,7 @@ package com.cycoel.gymtracker.feature.history
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cycoel.gymtracker.core.i18n.AppLocaleManager
 import com.cycoel.gymtracker.domain.history.HistoryDateTimeValidator
 import com.cycoel.gymtracker.domain.history.HistoryFilterCriteria
 import com.cycoel.gymtracker.domain.history.HistoryFilterEngine
@@ -18,7 +19,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -70,6 +70,10 @@ class HistoryViewModel @Inject constructor(
             liveExerciseNamesById = liveExerciseNames,
         )
 
+        val locale = AppLocaleManager.javaLocale(prefs.language)
+        val dateFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", locale)
+        val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", locale)
+
         val items = filtered.map { session ->
             val zone = HistoryDateTimeValidator.resolveSessionZoneId(session)
             val startZdt = Instant.ofEpochMilli(session.startedAtEpochMs).atZone(zone)
@@ -81,9 +85,9 @@ class HistoryViewModel @Inject constructor(
             HistorySessionItemUi(
                 sessionId = session.id,
                 planName = session.planNameSnapshot,
-                formattedDate = startZdt.format(DATE_FORMATTER),
-                formattedTime = startZdt.format(TIME_FORMATTER),
-                formattedDuration = formatMinutesDuration(session.activeDurationSeconds),
+                formattedDate = startZdt.format(dateFormatter),
+                formattedTime = startZdt.format(timeFormatter),
+                formattedDuration = AppLocaleManager.formatMinutesDuration(session.activeDurationSeconds, prefs.language),
                 exerciseCount = session.exercises.size,
                 completedExerciseCount = session.exercises.count { it.status == SessionExerciseStatus.COMPLETED },
                 totalSets = WorkoutCalculations.calculateSessionTotalValidSets(session),
@@ -200,11 +204,6 @@ class HistoryViewModel @Inject constructor(
     }
 
     companion object {
-        private val DATE_FORMATTER: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.ENGLISH)
-        private val TIME_FORMATTER: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
-
         fun formatMinutesDuration(activeDurationSeconds: Long): String {
             val safe = activeDurationSeconds.coerceAtLeast(0L)
             val totalMinutes = safe / 60L

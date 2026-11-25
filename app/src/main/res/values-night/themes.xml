@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Dark mode Activity window theme matching DarkBackground (#0F1115 from docs/design/TOKENS.md)
+        to eliminate bright white flashes during cold start in Dark Mode.
+    -->
+    <style name="Theme.GymTracker" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF0F1115</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

@@ -65,6 +65,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cycoel.gymtracker.core.i18n.AppLocaleManager
+import com.cycoel.gymtracker.core.i18n.LocalAppLanguage
+import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.components.ArchivedBadgeChip
 import com.cycoel.gymtracker.core.ui.components.CategoryBadgeChip
 import com.cycoel.gymtracker.core.ui.components.DeletedBadgeChip
@@ -72,7 +75,7 @@ import com.cycoel.gymtracker.core.ui.components.DragReorderControls
 import com.cycoel.gymtracker.core.ui.components.ExerciseEditorDialog
 import com.cycoel.gymtracker.core.ui.components.ExerciseTypeChip
 import com.cycoel.gymtracker.core.ui.components.GymTrackerFilterChip
-import com.cycoel.gymtracker.core.ui.components.displayLabel
+import com.cycoel.gymtracker.core.ui.components.localizedLabel
 import com.cycoel.gymtracker.core.ui.components.rememberVerticalDragReorderState
 import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
 import com.cycoel.gymtracker.domain.model.Exercise
@@ -86,6 +89,7 @@ fun PlanBuilderScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val appLanguage = LocalAppLanguage.current
 
     LaunchedEffect(uiState.savedSuccessfully) {
         if (uiState.savedSuccessfully) {
@@ -93,9 +97,9 @@ fun PlanBuilderScreen(
         }
     }
 
-    LaunchedEffect(uiState.errorMessage) {
+    LaunchedEffect(uiState.errorMessage, appLanguage) {
         val error = uiState.errorMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(error)
+        snackbarHostState.showSnackbar(AppLocaleManager.localizeDomainError(error, appLanguage))
         viewModel.onConsumeError()
     }
 
@@ -106,7 +110,11 @@ fun PlanBuilderScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = if (uiState.isEditMode) "Edit Plan" else "Create Plan",
+                        text = if (uiState.isEditMode) {
+                            tr("Edit Plan", "Edit Plan")
+                        } else {
+                            tr("Buat Plan", "Create Plan")
+                        },
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -115,7 +123,7 @@ fun PlanBuilderScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = tr("Kembali", "Back"),
                         )
                     }
                 },
@@ -124,7 +132,7 @@ fun PlanBuilderScreen(
                         onClick = viewModel::onSavePlan,
                         enabled = !uiState.isSaving && !uiState.isLoading && !uiState.notFound,
                     ) {
-                        Text("Save")
+                        Text(tr("Simpan", "Save"))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -149,7 +157,11 @@ fun PlanBuilderScreen(
                             .height(50.dp),
                     ) {
                         Text(
-                            text = if (uiState.isSaving) "Saving..." else "Save Plan",
+                            text = if (uiState.isSaving) {
+                                tr("Menyimpan...", "Saving...")
+                            } else {
+                                tr("Simpan Plan", "Save Plan")
+                            },
                             style = MaterialTheme.typography.titleMedium,
                         )
                     }
@@ -178,12 +190,12 @@ fun PlanBuilderScreen(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "Workout plan not found.",
+                            text = tr("Workout plan tidak ditemukan.", "Workout plan not found."),
                             style = MaterialTheme.typography.titleLarge,
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Button(onClick = onNavigateBack, shape = MaterialTheme.shapes.large) {
-                            Text("Go Back")
+                            Text(tr("Kembali", "Go Back"))
                         }
                     }
                 }
@@ -210,11 +222,13 @@ fun PlanBuilderScreen(
                         OutlinedTextField(
                             value = uiState.planName,
                             onValueChange = viewModel::onPlanNameChange,
-                            label = { Text("Plan Name") },
-                            placeholder = { Text("e.g. Push Day A") },
+                            label = { Text(tr("Nama Plan", "Plan Name")) },
+                            placeholder = { Text(tr("mis. Push Day A", "e.g. Push Day A")) },
                             singleLine = true,
                             isError = uiState.nameError != null,
-                            supportingText = uiState.nameError?.let { { Text(it) } },
+                            supportingText = uiState.nameError?.let {
+                                { Text(AppLocaleManager.localizeDomainError(it, appLanguage)) }
+                            },
                             enabled = !uiState.isSaving,
                             shape = MaterialTheme.shapes.medium,
                             colors = OutlinedTextFieldDefaults.colors(
@@ -236,15 +250,20 @@ fun PlanBuilderScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Exercises (${uiState.selectedExercises.size})",
+                                text = tr(
+                                    "Daftar Exercise (${uiState.selectedExercises.size})",
+                                    "Exercises (${uiState.selectedExercises.size})",
+                                ),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             if (uiState.selectedExercises.size > 1) {
                                 Text(
-                                    text = "Drag to reorder",
+                                    text = tr("Geser untuk urutkan", "Drag to reorder"),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -276,7 +295,7 @@ fun PlanBuilderScreen(
                         ) {
                             if (uiState.exercisesError != null) {
                                 Text(
-                                    text = uiState.exercisesError!!,
+                                    text = AppLocaleManager.localizeDomainError(uiState.exercisesError!!, appLanguage),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.error,
                                 )
@@ -299,10 +318,13 @@ fun PlanBuilderScreen(
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Add from Exercise List")
+                                Text(tr("Tambah dari Daftar Exercise", "Add from Exercise List"))
                             }
                             Text(
-                                text = "The same exercise cannot appear twice in one plan. A plan requires at least 1 exercise.",
+                                text = tr(
+                                    "Exercise yang sama tidak bisa muncul dua kali dalam satu plan. Plan membutuhkan minimal 1 exercise.",
+                                    "The same exercise cannot appear twice in one plan. A plan requires at least 1 exercise.",
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -414,9 +436,9 @@ private fun PlanExerciseRow(
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = if (item.isDeletedTombstone) {
-                        "Deleted · cannot be edited"
+                        tr("Dihapus · tidak dapat diedit", "Deleted · cannot be edited")
                     } else {
-                        item.type.displayLabel()
+                        item.type.localizedLabel()
                     },
                     style = MaterialTheme.typography.labelMedium,
                     color = if (item.isDeletedTombstone) {
@@ -435,11 +457,11 @@ private fun PlanExerciseRow(
 
             IconButton(
                 onClick = onRemove,
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(44.dp),
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = "Remove ${item.name} from plan",
+                    contentDescription = tr("Hapus ${item.name} dari plan", "Remove ${item.name} from plan"),
                 )
             }
         }
@@ -472,24 +494,24 @@ private fun ExercisePickerSheetContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Select Exercises",
+                text = tr("Pilih Exercise", "Select Exercises"),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
             )
             TextButton(onClick = onDone) {
-                Text("Done (${selectedIds.size})")
+                Text(tr("Selesai (${selectedIds.size})", "Done (${selectedIds.size})"))
             }
         }
 
         OutlinedTextField(
             value = uiState.pickerFilter.query,
             onValueChange = onQueryChange,
-            placeholder = { Text("Search active exercises...") },
+            placeholder = { Text(tr("Cari exercise aktif...", "Search active exercises...")) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
                 if (uiState.pickerFilter.query.isNotEmpty()) {
                     IconButton(onClick = { onQueryChange("") }) {
-                        Icon(Icons.Default.Close, contentDescription = "Clear search")
+                        Icon(Icons.Default.Close, contentDescription = tr("Hapus pencarian", "Clear search"))
                     }
                 }
             },
@@ -515,13 +537,13 @@ private fun ExercisePickerSheetContent(
             GymTrackerFilterChip(
                 selected = !uiState.pickerFilter.hasActiveFilters,
                 onClick = onClearFilters,
-                label = "All",
+                label = tr("Semua", "All"),
             )
             ExerciseType.entries.forEach { type ->
                 GymTrackerFilterChip(
                     selected = type in uiState.pickerFilter.selectedTypes,
                     onClick = { onToggleType(type) },
-                    label = type.displayLabel(),
+                    label = type.localizedLabel(),
                 )
             }
             uiState.categories.forEach { category ->
@@ -552,7 +574,7 @@ private fun ExercisePickerSheetContent(
                 modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Create New Exercise")
+            Text(tr("Buat Exercise Baru", "Create New Exercise"))
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -566,9 +588,15 @@ private fun ExercisePickerSheetContent(
             ) {
                 Text(
                     text = if (uiState.totalActiveExerciseCount == 0) {
-                        "No active exercises yet. Create one above to add it directly to this plan."
+                        tr(
+                            "Belum ada exercise aktif. Buat satu di atas untuk langsung menambahkannya ke plan ini.",
+                            "No active exercises yet. Create one above to add it directly to this plan.",
+                        )
                     } else {
-                        "No active exercises match your filter."
+                        tr(
+                            "Tidak ada exercise aktif yang cocok dengan filter Anda.",
+                            "No active exercises match your filter.",
+                        )
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

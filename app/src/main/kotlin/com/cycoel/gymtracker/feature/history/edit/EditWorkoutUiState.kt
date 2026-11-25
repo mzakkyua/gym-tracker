@@ -1,5 +1,6 @@
 package com.cycoel.gymtracker.feature.history.edit
 
+import com.cycoel.gymtracker.domain.history.DateTimeValidationErrorType
 import com.cycoel.gymtracker.domain.model.BodyweightMode
 import com.cycoel.gymtracker.domain.model.ExerciseType
 import com.cycoel.gymtracker.domain.model.WeightUnit
@@ -41,6 +42,7 @@ data class EditWorkoutUiState(
     val endsNextDay: Boolean = false,
     val activeDurationFormatted: String = "00:00",
     val dateTimeError: String? = null,
+    val dateTimeErrorType: DateTimeValidationErrorType? = null,
     val note: String = "",
     val exercises: List<EditableExerciseUi> = emptyList(),
     val hasUnsavedChanges: Boolean = false,

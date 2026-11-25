@@ -4,8 +4,57 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Minimal placeholder dumbbell silhouette centered within the 66dp safe zone -->
+    <!--
+        Gym Tracker Adaptive Icon Foreground
+        All critical artwork sits cleanly inside the 66dp circular safe zone (x,y in 21..87).
+        Combines a refined symmetrical barbell with a subtle upward progression chevron above the bar.
+    -->
+    <!-- Subtle shadow halo for legibility -->
+    <path
+        android:fillColor="#22001258"
+        android:pathData="M43,53.5h22v7h-22z" />
+
+    <!-- Center barbell shaft -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M36,42h6v24h-6zM28,46h5v16h-5zM66,42h6v24h-6zM75,46h5v16h-5zM42,51h24v6h-24z" />
+        android:pathData="M42,51h24v6h-24z" />
+
+    <!-- Inner left plate (rounded rect x=34..42, y=38..70, r=3) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M37,38h2a3,3 0 0,1 3,3v26a3,3 0 0,1 -3,3h-2a3,3 0 0,1 -3,-3v-26a3,3 0 0,1 3,-3z" />
+
+    <!-- Outer left plate (rounded rect x=26..32, y=43..65, r=2.5) -->
+    <path
+        android:fillColor="#E3EAFF"
+        android:pathData="M28.5,43h1a2.5,2.5 0 0,1 2.5,2.5v17a2.5,2.5 0 0,1 -2.5,2.5h-1a2.5,2.5 0 0,1 -2.5,-2.5v-17a2.5,2.5 0 0,1 2.5,-2.5z" />
+
+    <!-- Left bar cap (x=22..25, y=51.5..56.5) -->
+    <path
+        android:fillColor="#E3EAFF"
+        android:pathData="M23.5,51.5h1.5v5h-1.5a1.5,1.5 0 0,1 -1.5,-1.5v-2a1.5,1.5 0 0,1 1.5,-1.5z" />
+
+    <!-- Inner right plate (rounded rect x=66..74, y=38..70, r=3) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M69,38h2a3,3 0 0,1 3,3v26a3,3 0 0,1 -3,3h-2a3,3 0 0,1 -3,-3v-26a3,3 0 0,1 3,-3z" />
+
+    <!-- Outer right plate (rounded rect x=76..82, y=43..65, r=2.5) -->
+    <path
+        android:fillColor="#E3EAFF"
+        android:pathData="M78.5,43h1a2.5,2.5 0 0,1 2.5,2.5v17a2.5,2.5 0 0,1 -2.5,2.5h-1a2.5,2.5 0 0,1 -2.5,-2.5v-17a2.5,2.5 0 0,1 2.5,-2.5z" />
+
+    <!-- Right bar cap (x=83..86, y=51.5..56.5) -->
+    <path
+        android:fillColor="#E3EAFF"
+        android:pathData="M83,51.5h1.5a1.5,1.5 0 0,1 1.5,1.5v2a1.5,1.5 0 0,1 -1.5,1.5h-1.5z" />
+
+    <!-- Upward progression chevron accent (progressive overload symbol) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FBBF24"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M47,42 L54,35 L61,42" />
 </vector>

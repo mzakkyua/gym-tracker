@@ -88,9 +88,11 @@ fun CategoriesTabContent(
             if (uiState.sortMode == CategorySortMode.CUSTOM && uiState.items.size > 1) {
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
-                    text = tr("Geser untuk mengurutkan", "Drag to reorder"),
+                    text = tr("Geser untuk urutkan", "Drag to reorder"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -186,11 +188,10 @@ fun CategoriesTabContent(
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = if (item.exerciseCount == 1) {
-                                            "1 exercise"
-                                        } else {
-                                            "${item.exerciseCount} exercises"
-                                        },
+                                        text = tr(
+                                            "${item.exerciseCount} exercise",
+                                            if (item.exerciseCount == 1) "1 exercise" else "${item.exerciseCount} exercises",
+                                        ),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -229,11 +230,19 @@ fun CategoriesTabContent(
     val editor = uiState.editor
     if (editor != null) {
         CategoryNameDialog(
-            title = if (editor.isEditMode) "Rename Category" else "Create Category",
+            title = if (editor.isEditMode) {
+                tr("Ubah Nama Category", "Rename Category")
+            } else {
+                tr("Buat Category", "Create Category")
+            },
             name = editor.name,
             errorText = editor.nameError,
             isSaving = editor.isSaving,
-            confirmLabel = if (editor.isEditMode) "Save" else "Create",
+            confirmLabel = if (editor.isEditMode) {
+                tr("Simpan", "Save")
+            } else {
+                tr("Buat", "Create")
+            },
             onNameChange = onEditorNameChange,
             onConfirm = onSaveEditor,
             onDismiss = onDismissEditor,
@@ -243,9 +252,12 @@ fun CategoriesTabContent(
     val pendingDelete = uiState.pendingDeleteCategory
     if (pendingDelete != null) {
         ConfirmDeleteDialog(
-            title = "Delete \"${pendingDelete.name}\"?",
-            message = "Deleting this category removes it from all assigned exercises. Your exercises and workout history will not be deleted.",
-            confirmLabel = "Delete Category",
+            title = tr("Hapus \"${pendingDelete.name}\"?", "Delete \"${pendingDelete.name}\"?"),
+            message = tr(
+                "Menghapus category ini akan melepaskannya dari seluruh exercise terkait. Exercise dan histori latihan Anda tidak ikut terhapus.",
+                "Deleting this category removes it from all assigned exercises. Your exercises and workout history will not be deleted.",
+            ),
+            confirmLabel = tr("Hapus Category", "Delete Category"),
             onConfirm = onConfirmDeleteCategory,
             onDismiss = onDismissDeleteCategory,
         )

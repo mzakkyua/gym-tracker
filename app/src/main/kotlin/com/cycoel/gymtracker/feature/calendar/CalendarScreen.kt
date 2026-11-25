@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -57,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cycoel.gymtracker.core.i18n.LocalAppLanguage
+import com.cycoel.gymtracker.core.i18n.LocalAppLocale
 import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.components.CompactChip
 import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
@@ -66,7 +69,6 @@ import com.cycoel.gymtracker.feature.history.UndoDeleteBanner
 import java.time.Month
 import java.time.YearMonth
 import java.time.format.TextStyle
-import java.util.Locale
 
 private val WEEKDAY_HEADERS_EN = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 private val WEEKDAY_HEADERS_ID = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")
@@ -133,6 +135,8 @@ fun CalendarScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
                     // Month navigation header: <  November 2026 v  >
@@ -144,7 +148,7 @@ fun CalendarScreen(
                         IconButton(onClick = viewModel::onPreviousMonth) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                contentDescription = "Previous month",
+                                contentDescription = tr("Bulan sebelumnya", "Previous month"),
                             )
                         }
 
@@ -163,7 +167,7 @@ fun CalendarScreen(
                             Spacer(modifier = Modifier.width(4.dp))
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowDown,
-                                contentDescription = "Pick month and year",
+                                contentDescription = tr("Pilih bulan dan tahun", "Pick month and year"),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
                             )
@@ -172,7 +176,7 @@ fun CalendarScreen(
                         IconButton(onClick = viewModel::onNextMonth) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = "Next month",
+                                contentDescription = tr("Bulan berikutnya", "Next month"),
                             )
                         }
                     }
@@ -287,9 +291,9 @@ private fun CalendarDayTile(
     modifier: Modifier = Modifier,
 ) {
     val activityDesc = when (cell.sessionCount) {
-        0 -> "no workouts"
-        1 -> "1 workout"
-        else -> "${cell.sessionCount} workouts"
+        0 -> tr("tidak ada latihan", "no workouts")
+        1 -> tr("1 latihan", "1 workout")
+        else -> tr("${cell.sessionCount} latihan", "${cell.sessionCount} workouts")
     }
 
     Column(
@@ -406,7 +410,7 @@ private fun DaySessionsSheetContent(
                 color = extendedColors.surfaceAlt,
             ) {
                 Text(
-                    text = "No workouts recorded on this date.",
+                    text = tr("Tidak ada latihan tercatat pada tanggal ini.", "No workouts recorded on this date."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -463,7 +467,7 @@ private fun DaySessionsSheetContent(
                         }
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
-                            contentDescription = "Open ${session.planName}",
+                            contentDescription = tr("Buka ${session.planName}", "Open ${session.planName}"),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -483,12 +487,13 @@ private fun MonthYearPickerDialog(
 ) {
     var selectedYear by remember(current) { mutableIntStateOf(current.year) }
     var selectedMonth by remember(current) { mutableIntStateOf(current.monthValue) }
+    val appLocale = LocalAppLocale.current
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Select Month & Year",
+                text = tr("Pilih Bulan & Tahun", "Select Month & Year"),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
@@ -506,7 +511,7 @@ private fun MonthYearPickerDialog(
                     IconButton(onClick = { selectedYear-- }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = "Previous year",
+                            contentDescription = tr("Tahun sebelumnya", "Previous year"),
                         )
                     }
                     Text(
@@ -517,7 +522,7 @@ private fun MonthYearPickerDialog(
                     IconButton(onClick = { selectedYear++ }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = "Next year",
+                            contentDescription = tr("Tahun berikutnya", "Next year"),
                         )
                     }
                 }
@@ -549,7 +554,7 @@ private fun MonthYearPickerDialog(
                                 ),
                             ) {
                                 Text(
-                                    text = month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH),
+                                    text = month.getDisplayName(TextStyle.SHORT, appLocale),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (isSelected) {
@@ -571,12 +576,12 @@ private fun MonthYearPickerDialog(
                 onClick = { onSelect(YearMonth.of(selectedYear, selectedMonth)) },
                 shape = MaterialTheme.shapes.large,
             ) {
-                Text("Select")
+                Text(tr("Pilih", "Select"))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(tr("Batal", "Cancel"))
             }
         },
     )

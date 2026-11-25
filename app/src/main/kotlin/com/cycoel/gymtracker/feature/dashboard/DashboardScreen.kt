@@ -43,6 +43,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cycoel.gymtracker.core.i18n.AppLocaleManager
+import com.cycoel.gymtracker.core.i18n.LocalAppLanguage
 import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.components.CompactChip
 import com.cycoel.gymtracker.core.ui.components.GymTrackerFilterChip
@@ -125,7 +127,7 @@ fun DashboardScreen(
                 ) {
                     items(DashboardPeriod.entries, key = { it.name }) { period ->
                         val periodLabel = when (period) {
-                            DashboardPeriod.ALL_TIME -> "All-Time"
+                            DashboardPeriod.ALL_TIME -> tr("Semua", "All-Time")
                             DashboardPeriod.THIS_WEEK -> tr("Minggu ini", "This Week")
                             DashboardPeriod.THIS_MONTH -> tr("Bulan ini", "This Month")
                             DashboardPeriod.THIS_YEAR -> tr("Tahun ini", "This Year")
@@ -149,7 +151,7 @@ fun DashboardScreen(
                         DashboardKpiCard(
                             label = tr("Workout", "Workouts"),
                             value = uiState.workoutCount.toString(),
-                            footnote = "${uiState.frequencyLabel} · ${tr("rata-rata", "avg")} ${uiState.avgDurationFormatted}",
+                            footnote = "${uiState.frequencyLabel} · ${tr("~", "avg ")}${uiState.avgDurationFormatted}",
                             modifier = Modifier.weight(1f),
                         )
                         DashboardKpiCard(
@@ -172,7 +174,7 @@ fun DashboardScreen(
                         DashboardKpiCard(
                             label = "Volume",
                             value = uiState.totalVolumeFormatted,
-                            footnote = tr("Beban & beban tambahan", "Weighted & added load"),
+                            footnote = tr("Set beban & +beban", "Weighted & added load"),
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -270,7 +272,7 @@ private fun StartResumeHeroCard(
                     ),
                 ) {
                     Text(
-                        text = "Start Workout",
+                        text = tr("Mulai Latihan", "Start Workout"),
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
@@ -364,6 +366,7 @@ private fun ActivityCalendarPreviewCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
+            val appLanguage = LocalAppLanguage.current
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -374,7 +377,7 @@ private fun ActivityCalendarPreviewCard(
                         modifier = Modifier.weight(1f),
                     ) {
                         Text(
-                            text = day.shortLabel,
+                            text = AppLocaleManager.weekdayShortLabel(day.date.dayOfWeek, appLanguage),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

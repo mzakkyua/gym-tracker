@@ -2,13 +2,11 @@
 <resources>
     <!--
         Minimal Activity theme required by AndroidManifest.xml.
-        Visual theming (colors, typography) is handled entirely by
-        GymTrackerTheme (Compose) in core/ui/theme/Theme.kt.
-        This theme exists only so the system window/status bar is styled
-        before Compose takes over.
+        Uses LightBackground (#F6F7FB from docs/design/TOKENS.md) so the initial window
+        matches Compose before first frame renders. Dark mode counterpart is in values-night/themes.xml.
     -->
     <style name="Theme.GymTracker" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowBackground">#FFF6F7FB</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>

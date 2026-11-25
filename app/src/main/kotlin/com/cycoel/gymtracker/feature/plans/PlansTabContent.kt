@@ -258,7 +258,7 @@ private fun WorkoutPlanCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
-                            contentDescription = "More options for ${plan.name}",
+                            contentDescription = tr("Opsi lainnya untuk ${plan.name}", "More options for ${plan.name}"),
                         )
                     }
                     DropdownMenu(
@@ -266,7 +266,7 @@ private fun WorkoutPlanCard(
                         onDismissRequest = { menuExpanded = false },
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Edit Plan") },
+                            text = { Text(tr("Edit Plan", "Edit Plan")) },
                             onClick = {
                                 menuExpanded = false
                                 onEdit()
@@ -274,7 +274,7 @@ private fun WorkoutPlanCard(
                         )
                         if (isArchived) {
                             DropdownMenuItem(
-                                text = { Text("Restore Plan") },
+                                text = { Text(tr("Pulihkan Plan", "Restore Plan")) },
                                 onClick = {
                                     menuExpanded = false
                                     onRestore()
@@ -282,7 +282,7 @@ private fun WorkoutPlanCard(
                             )
                         } else {
                             DropdownMenuItem(
-                                text = { Text("Archive Plan") },
+                                text = { Text(tr("Arsipkan Plan", "Archive Plan")) },
                                 onClick = {
                                     menuExpanded = false
                                     onArchive()
@@ -292,7 +292,7 @@ private fun WorkoutPlanCard(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    text = "Delete Permanently",
+                                    text = tr("Hapus Permanen", "Delete Permanently"),
                                     color = MaterialTheme.colorScheme.error,
                                 )
                             },
@@ -305,11 +305,10 @@ private fun WorkoutPlanCard(
                 }
             }
 
-            val exerciseCountText = if (plan.exercises.size == 1) {
-                "1 exercise"
-            } else {
-                "${plan.exercises.size} exercises"
-            }
+            val exerciseCountText = tr(
+                "${plan.exercises.size} exercise",
+                if (plan.exercises.size == 1) "1 exercise" else "${plan.exercises.size} exercises",
+            )
             Text(
                 text = exerciseCountText,
                 style = MaterialTheme.typography.labelMedium,
@@ -324,7 +323,7 @@ private fun WorkoutPlanCard(
                 modifier = Modifier.padding(end = 8.dp),
             ) {
                 previewItems.forEach { item ->
-                    val label = item.exercise?.name ?: "Deleted Exercise"
+                    val label = item.exercise?.name ?: tr("Exercise Dihapus", "Deleted Exercise")
                     CategoryBadgeChip(name = label)
                 }
                 if (overflowCount > 0) {
@@ -350,7 +349,7 @@ private fun WorkoutPlanCard(
                         .fillMaxWidth()
                         .padding(end = 8.dp),
                 ) {
-                    Text("Restore Plan")
+                    Text(tr("Pulihkan Plan", "Restore Plan"))
                 }
             } else {
                 // Matches Figma `1 · Dashboard & Master Data.png` Screen 3:
@@ -361,10 +360,10 @@ private fun WorkoutPlanCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(end = 8.dp)
-                        .height(44.dp),
+                        .height(48.dp),
                 ) {
                     Text(
-                        text = "Start Workout",
+                        text = tr("Mulai Latihan", "Start Workout"),
                         fontWeight = FontWeight.SemiBold,
                     )
                 }

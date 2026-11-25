@@ -72,6 +72,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cycoel.gymtracker.core.i18n.AppLocaleManager
+import com.cycoel.gymtracker.core.i18n.LocalAppLanguage
 import com.cycoel.gymtracker.core.i18n.LocalAppLocale
 import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.components.CompactChip
@@ -85,7 +87,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /**
  * Data Management screen matching Figma `4 · Settings, Data Management & Onboarding.png`
@@ -101,6 +102,8 @@ fun DataManagementScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val extendedColors = LocalGymTrackerColors.current
+    val appLanguage = LocalAppLanguage.current
+    val appLocale = LocalAppLocale.current
 
     val manualBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream"),
@@ -165,9 +168,9 @@ fun DataManagementScreen(
         }
     }
 
-    LaunchedEffect(uiState.userMessage, uiState.errorMessage) {
+    LaunchedEffect(uiState.userMessage, uiState.errorMessage, appLanguage) {
         val msg = uiState.errorMessage ?: uiState.userMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg)
+        snackbarHostState.showSnackbar(AppLocaleManager.localizeDomainError(msg, appLanguage))
         viewModel.onConsumeMessages()
     }
 
@@ -188,7 +191,7 @@ fun DataManagementScreen(
                     IconButton(onClick = onNavigateBack, enabled = !uiState.isBusy) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = tr("Kembali", "Back"),
                         )
                     }
                 },
@@ -253,8 +256,15 @@ fun DataManagementScreen(
                                 )
                             }
 
+                            val lastSuccessText = remember(uiState.lastSuccessEpochMs, appLocale, appLanguage) {
+                                uiState.lastSuccessEpochMs?.let { ms ->
+                                    val zdt = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault())
+                                    val ts = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", appLocale).format(zdt)
+                                    AppLocaleManager.pick(appLanguage, "Terakhir berhasil: $ts", "Last succeeded: $ts")
+                                } ?: AppLocaleManager.pick(appLanguage, "Belum ada backup otomatis", "No automatic backup yet")
+                            }
                             Text(
-                                text = uiState.lastSuccessFormatted,
+                                text = lastSuccessText,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -426,7 +436,8 @@ fun DataManagementScreen(
                                 CircularProgressIndicator(modifier = Modifier.size(24.dp))
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
-                                    text = uiState.busyLabel ?: "Working...",
+                                    text = uiState.busyLabel?.let { AppLocaleManager.localizeDomainError(it, appLanguage) }
+                                        ?: tr("Memproses...", "Working..."),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium,
                                 )
@@ -724,7 +735,8 @@ private fun ExportConfigDialog(
     onDismiss: () -> Unit,
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
-    val dateFmt = remember { DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH) }
+    val appLocale = LocalAppLocale.current
+    val dateFmt = remember(appLocale) { DateTimeFormatter.ofPattern("d MMM yyyy", appLocale) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -807,7 +819,7 @@ private fun ExportConfigDialog(
                         val rangeLabel = if (state.startDate != null && state.endDate != null) {
                             "${state.startDate.format(dateFmt)} – ${state.endDate.format(dateFmt)}"
                         } else {
-                            "Choose date range"
+                            tr("Pilih rentang tanggal", "Choose date range")
                         }
                         OutlinedButton(
                             onClick = { showDatePicker = true },
@@ -820,7 +832,10 @@ private fun ExportConfigDialog(
                     ExportScopeOption.WORKOUT_PLAN -> {
                         if (availablePlans.isEmpty()) {
                             Text(
-                                text = "No workout sessions available to filter by plan.",
+                                text = tr(
+                                    "Belum ada sesi latihan untuk difilter berdasarkan plan.",
+                                    "No workout sessions available to filter by plan.",
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -848,7 +863,10 @@ private fun ExportConfigDialog(
                     ExportScopeOption.EXERCISE -> {
                         if (availableExercises.isEmpty()) {
                             Text(
-                                text = "No workout sessions available to filter by exercise.",
+                                text = tr(
+                                    "Belum ada sesi latihan untuk difilter berdasarkan exercise.",
+                                    "No workout sessions available to filter by exercise.",
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -914,12 +932,12 @@ private fun ExportConfigDialog(
                     },
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Apply")
+                    Text(tr("Terapkan", "Apply"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel")
+                    Text(tr("Batal", "Cancel"))
                 }
             },
         ) {

@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.cycoel.gymtracker.core.i18n.tr
 import kotlin.math.abs
 
 data class LineChartPoint(
@@ -160,7 +161,10 @@ fun SessionLineChartCard(
                             Spacer(modifier = Modifier.width(4.dp))
                             Icon(
                                 imageVector = Icons.Default.ChevronRight,
-                                contentDescription = "Open workout detail for ${selectedPoint.dateLabel}",
+                                contentDescription = tr(
+                                    "Buka detail latihan untuk ${selectedPoint.dateLabel}",
+                                    "Open workout detail for ${selectedPoint.dateLabel}",
+                                ),
                                 tint = MaterialTheme.colorScheme.inverseOnSurface,
                                 modifier = Modifier.size(14.dp),
                             )
@@ -173,13 +177,17 @@ fun SessionLineChartCard(
                 val lineColor = MaterialTheme.colorScheme.primary
                 val surfaceColor = MaterialTheme.colorScheme.surface
                 val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                val chartContentDesc = tr(
+                    "Grafik $title dengan ${points.size} sesi. Dipilih: ${selectedPoint.valueLabel} pada ${selectedPoint.dateLabel}.",
+                    "$title chart with ${points.size} sessions. Selected: ${selectedPoint.valueLabel} on ${selectedPoint.dateLabel}.",
+                )
 
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(152.dp)
                         .semantics {
-                            contentDescription = "$title chart with ${points.size} sessions. Selected: ${selectedPoint.valueLabel} on ${selectedPoint.dateLabel}."
+                            contentDescription = chartContentDesc
                         }
                         .pointerInput(points) {
                             detectTapGestures { tapOffset ->

@@ -1,11 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Primary color from docs/design/TOKENS.md (#2F5BEA) -->
+    <!-- Brand cobalt gradient sourced from docs/design/TOKENS.md (#2F5BEA -> #1B38A8) -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="12"
+                android:startY="8"
+                android:endX="96"
+                android:endY="100">
+                <item android:color="#3B68F5" android:offset="0.0" />
+                <item android:color="#2F5BEA" android:offset="0.45" />
+                <item android:color="#1C3AA9" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Subtle geometric sheen for depth -->
     <path
-        android:fillColor="#2F5BEA"
-        android:pathData="M0,0h108v108h-108z" />
+        android:fillColor="#18FFFFFF"
+        android:pathData="M0,0 L108,0 L108,42 C78,56 34,36 0,50 Z" />
 </vector>

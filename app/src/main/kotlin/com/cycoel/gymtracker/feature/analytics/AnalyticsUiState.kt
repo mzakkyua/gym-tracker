@@ -1,15 +1,16 @@
 package com.cycoel.gymtracker.feature.analytics
 
+import com.cycoel.gymtracker.core.i18n.AppLocaleManager
 import com.cycoel.gymtracker.core.ui.components.BarChartItem
 import com.cycoel.gymtracker.core.ui.components.LineChartPoint
 import com.cycoel.gymtracker.domain.analytics.AnalyticsDateFilter
 import com.cycoel.gymtracker.domain.analytics.AnalyticsDateRangePreset
 import com.cycoel.gymtracker.domain.analytics.ExerciseProgressMetric
 import com.cycoel.gymtracker.domain.history.HistoryFilterOption
+import com.cycoel.gymtracker.domain.model.AppLanguage
 import com.cycoel.gymtracker.domain.model.PersonalRecordType
 import com.cycoel.gymtracker.domain.model.WeightUnit
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 enum class AnalyticsTab {
     OVERALL,
@@ -108,45 +109,46 @@ data class AnalyticsUiState(
     val selectedPrDetail: PersonalRecordRowUi? = null,
 )
 
-fun AnalyticsTab.displayLabel(): String = when (this) {
-    AnalyticsTab.OVERALL -> "Overall"
-    AnalyticsTab.PROGRESS -> "Progress"
+fun AnalyticsTab.displayLabel(language: AppLanguage = AppLanguage.ENGLISH): String = when (this) {
+    AnalyticsTab.OVERALL -> AppLocaleManager.pick(language, "Umum", "Overall")
+    AnalyticsTab.PROGRESS -> AppLocaleManager.pick(language, "Progres", "Progress")
     AnalyticsTab.VOLUME -> "Volume"
-    AnalyticsTab.RECORDS -> "Records"
+    AnalyticsTab.RECORDS -> AppLocaleManager.pick(language, "Rekor", "Records")
 }
 
-fun AnalyticsDateRangePreset.shortLabel(): String = when (this) {
-    AnalyticsDateRangePreset.D7 -> "7d"
-    AnalyticsDateRangePreset.D30 -> "30d"
-    AnalyticsDateRangePreset.M3 -> "3m"
-    AnalyticsDateRangePreset.M6 -> "6m"
-    AnalyticsDateRangePreset.Y1 -> "1y"
-    AnalyticsDateRangePreset.ALL_TIME -> "All"
-    AnalyticsDateRangePreset.CUSTOM -> "Custom"
+fun AnalyticsDateRangePreset.shortLabel(language: AppLanguage = AppLanguage.ENGLISH): String = when (this) {
+    AnalyticsDateRangePreset.D7 -> AppLocaleManager.pick(language, "7h", "7d")
+    AnalyticsDateRangePreset.D30 -> AppLocaleManager.pick(language, "30h", "30d")
+    AnalyticsDateRangePreset.M3 -> AppLocaleManager.pick(language, "3b", "3m")
+    AnalyticsDateRangePreset.M6 -> AppLocaleManager.pick(language, "6b", "6m")
+    AnalyticsDateRangePreset.Y1 -> AppLocaleManager.pick(language, "1t", "1y")
+    AnalyticsDateRangePreset.ALL_TIME -> AppLocaleManager.pick(language, "Semua", "All")
+    AnalyticsDateRangePreset.CUSTOM -> AppLocaleManager.pick(language, "Kustom", "Custom")
 }
 
-fun AnalyticsDateFilter.rangeSubtitle(): String = when (preset) {
-    AnalyticsDateRangePreset.D7 -> "7 days"
-    AnalyticsDateRangePreset.D30 -> "30 days"
-    AnalyticsDateRangePreset.M3 -> "3 months"
-    AnalyticsDateRangePreset.M6 -> "6 months"
-    AnalyticsDateRangePreset.Y1 -> "1 year"
-    AnalyticsDateRangePreset.ALL_TIME -> "All time"
+fun AnalyticsDateFilter.rangeSubtitle(language: AppLanguage = AppLanguage.ENGLISH): String = when (preset) {
+    AnalyticsDateRangePreset.D7 -> AppLocaleManager.pick(language, "7 hari", "7 days")
+    AnalyticsDateRangePreset.D30 -> AppLocaleManager.pick(language, "30 hari", "30 days")
+    AnalyticsDateRangePreset.M3 -> AppLocaleManager.pick(language, "3 bulan", "3 months")
+    AnalyticsDateRangePreset.M6 -> AppLocaleManager.pick(language, "6 bulan", "6 months")
+    AnalyticsDateRangePreset.Y1 -> AppLocaleManager.pick(language, "1 tahun", "1 year")
+    AnalyticsDateRangePreset.ALL_TIME -> AppLocaleManager.pick(language, "Semua waktu", "All time")
     AnalyticsDateRangePreset.CUSTOM -> {
-        val fmt = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+        val locale = AppLocaleManager.javaLocale(language)
+        val fmt = DateTimeFormatter.ofPattern("d MMM", locale)
         val s = customStart?.format(fmt)
         val e = customEnd?.format(fmt)
         when {
             s != null && e != null && s != e -> "$s – $e"
             s != null -> s
-            else -> "Custom"
+            else -> AppLocaleManager.pick(language, "Kustom", "Custom")
         }
     }
 }
 
-fun ExerciseProgressMetric.displayLabel(): String = when (this) {
-    ExerciseProgressMetric.WEIGHT -> "Weight"
+fun ExerciseProgressMetric.displayLabel(language: AppLanguage = AppLanguage.ENGLISH): String = when (this) {
+    ExerciseProgressMetric.WEIGHT -> AppLocaleManager.pick(language, "Beban", "Weight")
     ExerciseProgressMetric.REPS -> "Reps"
     ExerciseProgressMetric.VOLUME -> "Volume"
-    ExerciseProgressMetric.DURATION -> "Duration"
+    ExerciseProgressMetric.DURATION -> AppLocaleManager.pick(language, "Durasi", "Duration")
 }

@@ -2,6 +2,7 @@ package com.cycoel.gymtracker.feature.calendar
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cycoel.gymtracker.core.i18n.AppLocaleManager
 import com.cycoel.gymtracker.core.time.ClockProvider
 import com.cycoel.gymtracker.domain.history.CalendarAggregator
 import com.cycoel.gymtracker.domain.history.HistoryDateTimeValidator
@@ -16,7 +17,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -66,14 +66,19 @@ class CalendarViewModel @Inject constructor(
             selectedDate = controls.selectedDate,
         )
 
+        val locale = AppLocaleManager.javaLocale(prefs.language)
+        val monthYearFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", locale)
+        val selectedDateFormatter = DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", locale)
+        val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", locale)
+
         val selectedDate = controls.selectedDate
         val daySessions = selectedDate?.let { grid.sessionsByDate[it].orEmpty() }.orEmpty()
         val daySessionItems = daySessions.map { session ->
             val zone = HistoryDateTimeValidator.resolveSessionZoneId(session)
             val startTime = Instant.ofEpochMilli(session.startedAtEpochMs)
                 .atZone(zone)
-                .format(TIME_FORMATTER)
-            val durationText = HistoryViewModel.formatMinutesDuration(session.activeDurationSeconds)
+                .format(timeFormatter)
+            val durationText = AppLocaleManager.formatMinutesDuration(session.activeDurationSeconds, prefs.language)
             val volumeText = WorkoutCalculations.formatVolume(
                 WorkoutCalculations.calculateSessionVolumeMgReps(session),
                 prefs.weightUnit,
@@ -88,11 +93,11 @@ class CalendarViewModel @Inject constructor(
 
         val headerText = if (selectedDate != null) {
             val countLabel = when (daySessionItems.size) {
-                0 -> "No workouts"
-                1 -> "1 workout"
-                else -> "${daySessionItems.size} workouts"
+                0 -> AppLocaleManager.pick(prefs.language, "Tidak ada latihan", "No workouts")
+                1 -> AppLocaleManager.pick(prefs.language, "1 latihan", "1 workout")
+                else -> AppLocaleManager.pick(prefs.language, "${daySessionItems.size} latihan", "${daySessionItems.size} workouts")
             }
-            "${selectedDate.format(SELECTED_DATE_FORMATTER)} · $countLabel"
+            "${selectedDate.format(selectedDateFormatter)} · $countLabel"
         } else {
             ""
         }
@@ -100,7 +105,7 @@ class CalendarViewModel @Inject constructor(
         CalendarUiState(
             isLoading = false,
             displayedMonth = controls.displayedMonth,
-            monthYearLabel = controls.displayedMonth.format(MONTH_YEAR_FORMATTER),
+            monthYearLabel = controls.displayedMonth.format(monthYearFormatter),
             today = today,
             selectedDate = selectedDate,
             cells = grid.cells,
@@ -171,14 +176,5 @@ class CalendarViewModel @Inject constructor(
 
     fun onUndoDelete() {
         deletionCoordinator.undoDelete()
-    }
-
-    companion object {
-        private val MONTH_YEAR_FORMATTER: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
-        private val SELECTED_DATE_FORMATTER: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", Locale.ENGLISH)
-        private val TIME_FORMATTER: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
     }
 }

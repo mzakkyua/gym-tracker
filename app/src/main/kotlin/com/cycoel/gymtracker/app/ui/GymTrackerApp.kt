@@ -37,6 +37,8 @@ import androidx.navigation.compose.rememberNavController
 import com.cycoel.gymtracker.app.navigation.GymTrackerNavGraph
 import com.cycoel.gymtracker.app.navigation.GymTrackerRoutes
 import com.cycoel.gymtracker.app.navigation.TopLevelDestination
+import com.cycoel.gymtracker.core.i18n.AppLocaleManager
+import com.cycoel.gymtracker.core.i18n.LocalAppLanguage
 import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.feature.onboarding.OnboardingScreen
 import com.cycoel.gymtracker.feature.session.AppSessionCoordinatorViewModel
@@ -79,6 +81,7 @@ fun GymTrackerApp(
     val currentDestination = navBackStackEntry?.destination
     val currentRoute = currentDestination?.route
     val snackbarHostState = remember { SnackbarHostState() }
+    val appLanguage = LocalAppLanguage.current
 
     LaunchedEffect(Unit) {
         sessionCoordinator.events.collect { event ->
@@ -92,9 +95,9 @@ fun GymTrackerApp(
         }
     }
 
-    LaunchedEffect(sessionState.errorMessage) {
+    LaunchedEffect(sessionState.errorMessage, appLanguage) {
         val msg = sessionState.errorMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg)
+        snackbarHostState.showSnackbar(AppLocaleManager.localizeDomainError(msg, appLanguage))
         sessionCoordinator.onConsumeError()
     }
 

@@ -2,6 +2,7 @@ package com.cycoel.gymtracker.feature.analytics
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cycoel.gymtracker.core.i18n.AppLocaleManager
 import com.cycoel.gymtracker.core.time.ClockProvider
 import com.cycoel.gymtracker.core.units.WeightConverter
 import com.cycoel.gymtracker.core.ui.components.BarChartItem
@@ -12,6 +13,7 @@ import com.cycoel.gymtracker.domain.analytics.AnalyticsEngine
 import com.cycoel.gymtracker.domain.analytics.ExerciseProgressMetric
 import com.cycoel.gymtracker.domain.history.HistoryFilterEngine
 import com.cycoel.gymtracker.domain.history.PendingSessionDeletionCoordinator
+import com.cycoel.gymtracker.domain.model.AppLanguage
 import com.cycoel.gymtracker.domain.model.ExerciseType
 import com.cycoel.gymtracker.domain.model.PersonalRecordType
 import com.cycoel.gymtracker.domain.model.WeightUnit
@@ -21,7 +23,6 @@ import com.cycoel.gymtracker.domain.repository.PreferencesRepository
 import com.cycoel.gymtracker.domain.repository.WorkoutSessionRepository
 import com.cycoel.gymtracker.domain.workout.SetInputValidator
 import com.cycoel.gymtracker.domain.workout.WorkoutCalculations
-import com.cycoel.gymtracker.feature.history.HistoryViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.text.NumberFormat
 import java.time.Instant
@@ -71,6 +72,10 @@ class AnalyticsViewModel @Inject constructor(
             .atZone(clockProvider.currentZoneId())
             .toLocalDate()
         val unit = prefs.weightUnit
+        val lang = prefs.language
+        val locale = AppLocaleManager.javaLocale(lang)
+        val shortDateFmt = DateTimeFormatter.ofPattern("d MMM", locale)
+        val fullDateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", locale)
         val unitLabel = SetInputValidator.unitLabel(unit)
         val intFmt = NumberFormat.getIntegerInstance(Locale.US)
 
@@ -82,7 +87,7 @@ class AnalyticsViewModel @Inject constructor(
         val overall = AnalyticsEngine.computeOverall(visibleSessions, overallFilter, today)
         val freqSummary = String.format(
             Locale.US,
-            "%.1f / week · %.1f / month",
+            AppLocaleManager.pick(lang, "%.1f / mgg · %.1f / bln", "%.1f / week · %.1f / month"),
             overall.frequencyPerWeek,
             overall.frequencyPerMonth,
         )
@@ -91,7 +96,7 @@ class AnalyticsViewModel @Inject constructor(
                 id = bucket.weekStart.toString(),
                 numericValue = bucket.sessionCount.toFloat(),
                 valueLabel = bucket.sessionCount.toString(),
-                axisLabel = bucket.weekStart.format(SHORT_DATE_FMT),
+                axisLabel = bucket.weekStart.format(shortDateFmt),
                 clickable = false,
             )
         }
@@ -120,33 +125,33 @@ class AnalyticsViewModel @Inject constructor(
                 id = pt.sessionId,
                 numericValue = canonicalToPlotFloat(pt.valueCanonical, controls.selectedMetric, unit),
                 valueLabel = formatMetricValue(pt.valueCanonical, controls.selectedMetric, unit),
-                dateLabel = pt.date.format(SHORT_DATE_FMT),
+                dateLabel = pt.date.format(shortDateFmt),
                 subtitle = pt.planName,
             )
         }
 
         val progressTitle = when (controls.selectedMetric) {
-            ExerciseProgressMetric.WEIGHT -> "Max Weight per session ($unitLabel)"
-            ExerciseProgressMetric.REPS -> "Max Reps per session"
-            ExerciseProgressMetric.VOLUME -> "Volume per session ($unitLabel)"
-            ExerciseProgressMetric.DURATION -> "Max Duration per session"
+            ExerciseProgressMetric.WEIGHT -> AppLocaleManager.pick(lang, "Berat Maks per sesi ($unitLabel)", "Max Weight per session ($unitLabel)")
+            ExerciseProgressMetric.REPS -> AppLocaleManager.pick(lang, "Reps Maks per sesi", "Max Reps per session")
+            ExerciseProgressMetric.VOLUME -> AppLocaleManager.pick(lang, "Volume per sesi ($unitLabel)", "Volume per session ($unitLabel)")
+            ExerciseProgressMetric.DURATION -> AppLocaleManager.pick(lang, "Durasi Maks per sesi", "Max Duration per session")
         }
 
         val prevComparison = progressData?.previousSessionPoint?.let { pt ->
             ComparisonStatUi(
                 valueText = formatMetricValue(pt.valueCanonical, controls.selectedMetric, unit),
-                dateText = pt.date.format(SHORT_DATE_FMT),
+                dateText = pt.date.format(shortDateFmt),
                 sessionId = pt.sessionId,
             )
-        } ?: ComparisonStatUi("—", "No prior session", null)
+        } ?: ComparisonStatUi("—", AppLocaleManager.pick(lang, "Belum ada sesi sebelumnya", "No prior session"), null)
 
         val bestComparison = progressData?.bestInRangePoint?.let { pt ->
             ComparisonStatUi(
                 valueText = formatMetricValue(pt.valueCanonical, controls.selectedMetric, unit),
-                dateText = pt.date.format(SHORT_DATE_FMT),
+                dateText = pt.date.format(shortDateFmt),
                 sessionId = pt.sessionId,
             )
-        } ?: ComparisonStatUi("—", "No data in range", null)
+        } ?: ComparisonStatUi("—", AppLocaleManager.pick(lang, "Belum ada data di rentang ini", "No data in range"), null)
 
         // 3. Volume tab
         val volumeFilter = controls.tabOverrides[AnalyticsTab.VOLUME] ?: controls.globalDateFilter
@@ -161,7 +166,7 @@ class AnalyticsViewModel @Inject constructor(
                 id = pt.sessionId,
                 numericValue = WeightConverter.mgToDisplay(pt.totalVolumeMgReps, unit).toFloat(),
                 valueLabel = WorkoutCalculations.formatVolume(pt.totalVolumeMgReps, unit),
-                dateLabel = pt.date.format(SHORT_DATE_FMT),
+                dateLabel = pt.date.format(shortDateFmt),
                 subtitle = pt.planName,
             )
         }
@@ -173,7 +178,11 @@ class AnalyticsViewModel @Inject constructor(
                 volumeFormatted = WorkoutCalculations.formatVolume(rank.totalVolumeMgReps, unit),
                 sharePercentText = "$pct%",
                 shareFraction = rank.shareFraction,
-                sessionCountLabel = if (rank.sessionCount == 1) "1 session" else "${rank.sessionCount} sessions",
+                sessionCountLabel = AppLocaleManager.pick(
+                    lang,
+                    "${rank.sessionCount} sesi",
+                    if (rank.sessionCount == 1) "1 session" else "${rank.sessionCount} sessions",
+                ),
             )
         }
         val highestVol = volumeData.highestVolumeSession
@@ -183,7 +192,7 @@ class AnalyticsViewModel @Inject constructor(
             allSessions = visibleSessions,
             liveExerciseNamesById = liveNames,
             formatSetContext = { ex, type, setId, canonical ->
-                buildPrContextSummary(ex, type, setId, canonical, unit)
+                buildPrContextSummary(ex, type, setId, canonical, unit, lang)
             },
         )
         val prGroupsUi = prGroupsDomain.map { group ->
@@ -197,10 +206,10 @@ class AnalyticsViewModel @Inject constructor(
                         exerciseId = item.exerciseId,
                         exerciseDisplayName = item.exerciseDisplayName,
                         recordType = item.recordType,
-                        recordLabel = formatPrRowLabel(item.recordType, item.exerciseType, unitLabel),
+                        recordLabel = formatPrRowLabel(item.recordType, item.exerciseType, unitLabel, lang),
                         valueText = formatPrValue(item.recordType, item.exerciseType, item.valueCanonical, unit),
-                        dateText = item.achievedDate.format(SHORT_DATE_FMT),
-                        fullDateText = item.achievedDate.format(FULL_DATE_FMT),
+                        dateText = item.achievedDate.format(shortDateFmt),
+                        fullDateText = item.achievedDate.format(fullDateFmt),
                         sourceSessionId = item.sourceSessionId,
                         sourcePlanName = item.sourcePlanName,
                         contextSummary = item.contextSummary,
@@ -212,7 +221,7 @@ class AnalyticsViewModel @Inject constructor(
                                 deltaText = entry.deltaCanonical?.let { d ->
                                     formatPrDelta(item.recordType, d, unit)
                                 },
-                                dateText = entry.date.format(FULL_DATE_FMT),
+                                dateText = entry.date.format(fullDateFmt),
                                 planName = entry.planName,
                                 contextSummary = entry.contextSummary,
                             )
@@ -240,9 +249,9 @@ class AnalyticsViewModel @Inject constructor(
             overallReps = intFmt.format(overall.totalReps),
             overallVolume = WorkoutCalculations.formatVolume(overall.totalVolumeMgReps, unit),
             overallAvgDuration = if (overall.totalSessions > 0) {
-                HistoryViewModel.formatMinutesDuration(overall.averageDurationSeconds)
+                AppLocaleManager.formatMinutesDuration(overall.averageDurationSeconds, lang)
             } else {
-                "0 min"
+                AppLocaleManager.pick(lang, "0 mnt", "0 min")
             },
             overallFrequencySummary = freqSummary,
             weeklyFrequencyBars = weeklyBars,
@@ -263,8 +272,8 @@ class AnalyticsViewModel @Inject constructor(
                 WorkoutCalculations.formatVolume(it.totalVolumeMgReps, unit)
             } ?: "—",
             volumeHighestSessionSubtitle = highestVol?.let {
-                "${it.planName} · ${it.date.format(SHORT_DATE_FMT)}"
-            } ?: "No eligible sessions",
+                "${it.planName} · ${it.date.format(shortDateFmt)}"
+            } ?: AppLocaleManager.pick(lang, "Belum ada sesi memenuhi", "No eligible sessions"),
             volumeHighestSessionId = highestVol?.sessionId,
             volumeSessionPoints = volumePoints,
             volumeExerciseBreakdown = volumeBreakdown,
@@ -394,15 +403,16 @@ class AnalyticsViewModel @Inject constructor(
         recordType: PersonalRecordType,
         exerciseType: ExerciseType,
         unitLabel: String,
+        language: AppLanguage,
     ): String = when (recordType) {
         PersonalRecordType.MAX_WEIGHT -> when (exerciseType) {
-            ExerciseType.BODYWEIGHT -> "Max Weight (+$unitLabel)"
-            ExerciseType.DURATION -> "Max Additional Weight"
-            ExerciseType.WEIGHTED -> "Max Weight"
+            ExerciseType.BODYWEIGHT -> AppLocaleManager.pick(language, "Berat Maks (+$unitLabel)", "Max Weight (+$unitLabel)")
+            ExerciseType.DURATION -> AppLocaleManager.pick(language, "Beban Tambahan Maks", "Max Additional Weight")
+            ExerciseType.WEIGHTED -> AppLocaleManager.pick(language, "Berat Maks", "Max Weight")
         }
-        PersonalRecordType.MAX_REPS -> "Max Reps"
-        PersonalRecordType.MAX_VOLUME -> "Max Volume"
-        PersonalRecordType.MAX_DURATION -> "Max Duration"
+        PersonalRecordType.MAX_REPS -> AppLocaleManager.pick(language, "Reps Maks", "Max Reps")
+        PersonalRecordType.MAX_VOLUME -> AppLocaleManager.pick(language, "Volume Maks", "Max Volume")
+        PersonalRecordType.MAX_DURATION -> AppLocaleManager.pick(language, "Durasi Maks", "Max Duration")
     }
 
     private fun formatPrValue(
@@ -440,13 +450,19 @@ class AnalyticsViewModel @Inject constructor(
         sourceSetId: String?,
         valueCanonical: Long,
         unit: WeightUnit,
+        language: AppLanguage,
     ): String {
         val sourceSet = sourceSetId?.let { id -> exercise.sets.firstOrNull { it.id == id } }
         return when (recordType) {
             PersonalRecordType.MAX_VOLUME -> {
                 val validCount = exercise.sets.size
-                val setLabel = if (validCount == 1) "1 set" else "$validCount sets"
-                "$setLabel · ${WorkoutCalculations.formatVolume(valueCanonical, unit)} total volume"
+                val setLabel = AppLocaleManager.pick(
+                    language,
+                    "$validCount set",
+                    if (validCount == 1) "1 set" else "$validCount sets",
+                )
+                val volSuffix = AppLocaleManager.pick(language, "total volume", "total volume")
+                "$setLabel · ${WorkoutCalculations.formatVolume(valueCanonical, unit)} $volSuffix"
             }
             PersonalRecordType.MAX_WEIGHT,
             PersonalRecordType.MAX_REPS,
@@ -455,16 +471,9 @@ class AnalyticsViewModel @Inject constructor(
                 if (sourceSet != null) {
                     "Set ${sourceSet.position + 1} · ${WorkoutCalculations.formatSetSummary(exercise.exerciseTypeSnapshot, sourceSet, unit)}"
                 } else {
-                    "${exercise.sets.size} sets"
+                    AppLocaleManager.pick(language, "${exercise.sets.size} set", "${exercise.sets.size} sets")
                 }
             }
         }
-    }
-
-    companion object {
-        private val SHORT_DATE_FMT: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
-        private val FULL_DATE_FMT: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
     }
 }

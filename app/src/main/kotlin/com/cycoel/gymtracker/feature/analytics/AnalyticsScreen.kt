@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cycoel.gymtracker.core.i18n.LocalAppLanguage
 import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.components.AnalyticsBarChartCard
 import com.cycoel.gymtracker.core.ui.components.CompactChip
@@ -94,6 +95,7 @@ fun AnalyticsScreen(
     viewModel: AnalyticsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val appLanguage = LocalAppLanguage.current
     var showGlobalMenu by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -112,7 +114,7 @@ fun AnalyticsScreen(
                     Box(modifier = Modifier.padding(end = 8.dp)) {
                         GymTrackerFilterChip(
                             selected = true,
-                            label = "Global: ${uiState.globalDateFilter.preset.shortLabel()}",
+                            label = "Global: ${uiState.globalDateFilter.preset.shortLabel(appLanguage)}",
                             onClick = { showGlobalMenu = true },
                         )
                         DropdownMenu(
@@ -174,7 +176,7 @@ fun AnalyticsScreen(
                         onClick = { viewModel.onSelectTab(tab) },
                         text = {
                             Text(
-                                text = tab.displayLabel(),
+                                text = tab.displayLabel(appLanguage),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = if (uiState.selectedTab == tab) {
                                     FontWeight.Bold
@@ -286,6 +288,7 @@ private fun DateRangeSelectorRow(
     onSelectPreset: (AnalyticsDateRangePreset) -> Unit,
     onResetOverride: () -> Unit,
 ) {
+    val appLanguage = LocalAppLanguage.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -294,7 +297,7 @@ private fun DateRangeSelectorRow(
             items(AnalyticsDateRangePreset.entries, key = { it.name }) { preset ->
                 GymTrackerFilterChip(
                     selected = activeFilter.preset == preset,
-                    label = preset.shortLabel(),
+                    label = preset.shortLabel(appLanguage),
                     onClick = { onSelectPreset(preset) },
                 )
             }
@@ -306,7 +309,10 @@ private fun DateRangeSelectorRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Tab override: ${activeFilter.rangeSubtitle()}",
+                    text = tr(
+                        "Filter tab: ${activeFilter.rangeSubtitle(appLanguage)}",
+                        "Tab override: ${activeFilter.rangeSubtitle(appLanguage)}",
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -314,7 +320,7 @@ private fun DateRangeSelectorRow(
                     onClick = onResetOverride,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 ) {
-                    Text("Use global", style = MaterialTheme.typography.labelSmall)
+                    Text(tr("Ikuti global", "Use global"), style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -327,6 +333,7 @@ private fun OverallTabContent(
     onSelectDatePreset: (AnalyticsDateRangePreset) -> Unit,
     onResetLocalOverride: () -> Unit,
 ) {
+    val appLanguage = LocalAppLanguage.current
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -347,14 +354,14 @@ private fun OverallTabContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    AnalyticsStatCard("Total Sessions", uiState.overallSessions.toString(), Modifier.weight(1f))
-                    AnalyticsStatCard("Total Exercises", uiState.overallExercises.toString(), Modifier.weight(1f))
+                    AnalyticsStatCard(tr("Total Sesi", "Total Sessions"), uiState.overallSessions.toString(), Modifier.weight(1f))
+                    AnalyticsStatCard(tr("Total Exercise", "Total Exercises"), uiState.overallExercises.toString(), Modifier.weight(1f))
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    AnalyticsStatCard("Total Sets", uiState.overallSets.toString(), Modifier.weight(1f))
+                    AnalyticsStatCard(tr("Total Set", "Total Sets"), uiState.overallSets.toString(), Modifier.weight(1f))
                     AnalyticsStatCard("Total Reps", uiState.overallReps, Modifier.weight(1f))
                 }
                 Row(
@@ -362,10 +369,10 @@ private fun OverallTabContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     AnalyticsStatCard("Total Volume", uiState.overallVolume, Modifier.weight(1f))
-                    AnalyticsStatCard("Avg Duration", uiState.overallAvgDuration, Modifier.weight(1f))
+                    AnalyticsStatCard(tr("Durasi Rata-rata", "Avg Duration"), uiState.overallAvgDuration, Modifier.weight(1f))
                 }
                 AnalyticsStatCard(
-                    label = "Workout Frequency",
+                    label = tr("Frekuensi Latihan", "Workout Frequency"),
                     value = uiState.overallFrequencySummary,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -374,10 +381,10 @@ private fun OverallTabContent(
 
         item(key = "overall_frequency_chart") {
             AnalyticsBarChartCard(
-                title = "Workouts per week",
-                subtitle = uiState.activeTabDateFilter.rangeSubtitle(),
+                title = tr("Latihan per minggu", "Workouts per week"),
+                subtitle = uiState.activeTabDateFilter.rangeSubtitle(appLanguage),
                 items = uiState.weeklyFrequencyBars,
-                emptyMessage = "No workouts recorded in this date range.",
+                emptyMessage = tr("Belum ada latihan pada rentang tanggal ini.", "No workouts recorded in this date range."),
             )
         }
     }
@@ -392,6 +399,7 @@ private fun ExerciseProgressTabContent(
     onResetLocalOverride: () -> Unit,
     onOpenSessionDetail: (String) -> Unit,
 ) {
+    val appLanguage = LocalAppLanguage.current
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -401,7 +409,7 @@ private fun ExerciseProgressTabContent(
         item(key = "exercise_dropdown") {
             ExerciseSelectorDropdown(
                 options = uiState.exerciseOptions,
-                selectedLabel = uiState.selectedExerciseName.ifBlank { "Select Exercise" },
+                selectedLabel = uiState.selectedExerciseName.ifBlank { tr("Pilih Exercise", "Select Exercise") },
                 onSelect = onSelectExercise,
             )
         }
@@ -415,7 +423,7 @@ private fun ExerciseProgressTabContent(
                 items(ExerciseProgressMetric.entries, key = { it.name }) { metric ->
                     GymTrackerFilterChip(
                         selected = uiState.selectedMetric == metric,
-                        label = metric.displayLabel(),
+                        label = metric.displayLabel(appLanguage),
                         onClick = { onSelectMetric(metric) },
                     )
                 }
@@ -434,11 +442,15 @@ private fun ExerciseProgressTabContent(
 
         // Interactive Canvas Line Chart (one point per session; tap point/callout -> Workout Detail)
         item(key = "progress_line_chart") {
+            val metricLower = uiState.selectedMetric.displayLabel(appLanguage).lowercase()
             SessionLineChartCard(
                 title = uiState.progressChartTitle,
-                rangeLabel = uiState.activeTabDateFilter.rangeSubtitle(),
+                rangeLabel = uiState.activeTabDateFilter.rangeSubtitle(appLanguage),
                 points = uiState.progressPoints,
-                emptyMessage = "No ${uiState.selectedMetric.displayLabel().lowercase()} data recorded for ${uiState.selectedExerciseName} in this range.",
+                emptyMessage = tr(
+                    "Belum ada data $metricLower untuk ${uiState.selectedExerciseName} pada rentang ini.",
+                    "No $metricLower data recorded for ${uiState.selectedExerciseName} in this range.",
+                ),
                 onOpenPointDetail = onOpenSessionDetail,
             )
         }
@@ -450,13 +462,13 @@ private fun ExerciseProgressTabContent(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 ComparisonCard(
-                    title = "Previous Session",
+                    title = tr("Sesi Sebelumnya", "Previous Session"),
                     stat = uiState.previousSessionComparison,
                     onClick = { uiState.previousSessionComparison.sessionId?.let(onOpenSessionDetail) },
                     modifier = Modifier.weight(1f),
                 )
                 ComparisonCard(
-                    title = "Best (active range)",
+                    title = tr("Terbaik (rentang aktif)", "Best (active range)"),
                     stat = uiState.bestInRangeComparison,
                     onClick = { uiState.bestInRangeComparison.sessionId?.let(onOpenSessionDetail) },
                     modifier = Modifier.weight(1f),
@@ -473,6 +485,7 @@ private fun VolumeTabContent(
     onResetLocalOverride: () -> Unit,
     onOpenSessionDetail: (String) -> Unit,
 ) {
+    val appLanguage = LocalAppLanguage.current
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -494,10 +507,10 @@ private fun VolumeTabContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     AnalyticsStatCard("Total Volume", uiState.volumeTotalFormatted, Modifier.weight(1f))
-                    AnalyticsStatCard("Avg / Session", uiState.volumeAvgPerSessionFormatted, Modifier.weight(1f))
+                    AnalyticsStatCard(tr("Rata-rata / Sesi", "Avg / Session"), uiState.volumeAvgPerSessionFormatted, Modifier.weight(1f))
                 }
                 ComparisonCard(
-                    title = "Highest Volume Session",
+                    title = tr("Sesi Volume Tertinggi", "Highest Volume Session"),
                     stat = ComparisonStatUi(
                         valueText = uiState.volumeHighestSessionValue,
                         dateText = uiState.volumeHighestSessionSubtitle,
@@ -511,10 +524,10 @@ private fun VolumeTabContent(
 
         item(key = "volume_trend_chart") {
             SessionLineChartCard(
-                title = "Volume per session",
-                rangeLabel = uiState.activeTabDateFilter.rangeSubtitle(),
+                title = tr("Volume per sesi", "Volume per session"),
+                rangeLabel = uiState.activeTabDateFilter.rangeSubtitle(appLanguage),
                 points = uiState.volumeSessionPoints,
-                emptyMessage = "No volume-generating sets recorded in this date range.",
+                emptyMessage = tr("Belum ada set bervolume pada rentang tanggal ini.", "No volume-generating sets recorded in this date range."),
                 onOpenPointDetail = onOpenSessionDetail,
             )
         }
@@ -535,7 +548,7 @@ private fun VolumeTabContent(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            text = "Volume by Exercise",
+                            text = tr("Volume per Exercise", "Volume by Exercise"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
@@ -604,7 +617,10 @@ private fun PersonalRecordsTabContent(
     ) {
         item(key = "pr_caption") {
             Text(
-                text = "PRs are calculated when workouts are saved and recalculated after History edits or deletions.",
+                text = tr(
+                    "PR dihitung saat latihan disimpan dan dihitung ulang setelah History diedit atau dihapus.",
+                    "PRs are calculated when workouts are saved and recalculated after History edits or deletions.",
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -614,8 +630,11 @@ private fun PersonalRecordsTabContent(
             item(key = "pr_empty") {
                 EmptyStateCard(
                     icon = Icons.Default.EmojiEvents,
-                    title = "No Personal Records yet",
-                    description = "Log sets with weight, reps, volume, or duration to build your Personal Records.",
+                    title = tr("Belum ada Personal Records", "No Personal Records yet"),
+                    description = tr(
+                        "Catat set dengan beban, repetisi, volume, atau durasi untuk mulai membangun Personal Records Anda.",
+                        "Log sets with weight, reps, volume, or duration to build your Personal Records.",
+                    ),
                 )
             }
         } else {
@@ -667,7 +686,7 @@ private fun PersonalRecordsTabContent(
                                 if (record.isNew) {
                                     Spacer(modifier = Modifier.width(6.dp))
                                     CompactChip(
-                                        text = "New",
+                                        text = tr("Baru", "New"),
                                         containerColor = extendedColors.prContainer,
                                         contentColor = extendedColors.prGold,
                                     )
@@ -764,11 +783,11 @@ private fun PrDetailSheetContent(
             shape = MaterialTheme.shapes.large,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("View Workout Detail")
+            Text(tr("Lihat Detail Latihan", "View Workout Detail"))
         }
 
         Text(
-            text = "Progression History (${pr.progressionHistory.size})",
+            text = tr("Riwayat Progres (${pr.progressionHistory.size})", "Progression History (${pr.progressionHistory.size})"),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
@@ -825,7 +844,7 @@ private fun PrDetailSheetContent(
                         }
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
-                            contentDescription = "Open workout",
+                            contentDescription = tr("Buka latihan", "Open workout"),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -871,7 +890,7 @@ private fun ExerciseSelectorDropdown(
                 )
                 Icon(
                     imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = "Select exercise",
+                    contentDescription = tr("Pilih exercise", "Select exercise"),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -1007,12 +1026,12 @@ private fun AnalyticsCustomDateRangeDialog(
                 },
                 shape = MaterialTheme.shapes.large,
             ) {
-                Text("Apply")
+                Text(tr("Terapkan", "Apply"))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(tr("Batal", "Cancel"))
             }
         },
     ) {
@@ -1020,7 +1039,7 @@ private fun AnalyticsCustomDateRangeDialog(
             state = state,
             title = {
                 Text(
-                    text = "Custom Date Range",
+                    text = tr("Rentang Tanggal Kustom", "Custom Date Range"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp),

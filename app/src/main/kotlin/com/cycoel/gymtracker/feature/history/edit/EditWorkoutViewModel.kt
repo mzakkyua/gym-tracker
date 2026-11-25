@@ -164,14 +164,15 @@ class EditWorkoutViewModel @Inject constructor(
             zoneId = sessionZoneId,
             nowEpochMs = clockProvider.nowEpochMs(),
         )
-        val error = (validation as? DateTimeValidationResult.Invalid)?.message
+        val invalid = validation as? DateTimeValidationResult.Invalid
         _uiState.update {
             it.copy(
                 date = date,
                 startTime = startTime,
                 endTime = endTime,
                 endsNextDay = endsNextDay,
-                dateTimeError = error,
+                dateTimeError = invalid?.message,
+                dateTimeErrorType = invalid?.errorType,
                 hasUnsavedChanges = true,
             )
         }
@@ -339,7 +340,12 @@ class EditWorkoutViewModel @Inject constructor(
             nowEpochMs = clockProvider.nowEpochMs(),
         )
         if (dtResult is DateTimeValidationResult.Invalid) {
-            _uiState.update { it.copy(dateTimeError = dtResult.message) }
+            _uiState.update {
+                it.copy(
+                    dateTimeError = dtResult.message,
+                    dateTimeErrorType = dtResult.errorType,
+                )
+            }
             return
         }
 

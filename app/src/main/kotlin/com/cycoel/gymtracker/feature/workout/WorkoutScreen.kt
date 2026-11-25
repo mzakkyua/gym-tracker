@@ -37,6 +37,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cycoel.gymtracker.core.i18n.AppLocaleManager
+import com.cycoel.gymtracker.core.i18n.LocalAppLanguage
 import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.domain.model.ListViewMode
 import com.cycoel.gymtracker.feature.categories.CategoriesTabContent
@@ -78,22 +80,23 @@ fun WorkoutScreen(
     val categoriesState by categoriesViewModel.uiState.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val appLanguage = LocalAppLanguage.current
 
-    LaunchedEffect(plansState.userMessage, plansState.errorMessage) {
+    LaunchedEffect(plansState.userMessage, plansState.errorMessage, appLanguage) {
         val message = plansState.errorMessage ?: plansState.userMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(message)
+        snackbarHostState.showSnackbar(AppLocaleManager.localizeDomainError(message, appLanguage))
         plansViewModel.onConsumeMessages()
     }
 
-    LaunchedEffect(exercisesState.userMessage, exercisesState.errorMessage) {
+    LaunchedEffect(exercisesState.userMessage, exercisesState.errorMessage, appLanguage) {
         val message = exercisesState.errorMessage ?: exercisesState.userMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(message)
+        snackbarHostState.showSnackbar(AppLocaleManager.localizeDomainError(message, appLanguage))
         exercisesViewModel.onConsumeMessages()
     }
 
-    LaunchedEffect(categoriesState.userMessage, categoriesState.errorMessage) {
+    LaunchedEffect(categoriesState.userMessage, categoriesState.errorMessage, appLanguage) {
         val message = categoriesState.errorMessage ?: categoriesState.userMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(message)
+        snackbarHostState.showSnackbar(AppLocaleManager.localizeDomainError(message, appLanguage))
         categoriesViewModel.onConsumeMessages()
     }
 
@@ -131,7 +134,7 @@ fun WorkoutScreen(
                     IconButton(onClick = onOpenSettings) {
                         Icon(
                             imageVector = Icons.Default.Tune,
-                            contentDescription = "Settings",
+                            contentDescription = tr("Settings", "Settings"),
                         )
                     }
                 },
@@ -144,9 +147,10 @@ fun WorkoutScreen(
             when (selectedTab) {
                 WorkoutMasterDataTab.PLANS -> {
                     if (!plansState.isLoading && !plansState.isEmpty) {
+                        val addPlanDesc = tr("Tambah Plan", "Add Plan")
                         ExtendedFloatingActionButton(
                             onClick = onCreatePlan,
-                            modifier = Modifier.semantics { contentDescription = "Add Plan" },
+                            modifier = Modifier.semantics { contentDescription = addPlanDesc },
                             shape = MaterialTheme.shapes.large,
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -157,9 +161,10 @@ fun WorkoutScreen(
                 }
                 WorkoutMasterDataTab.EXERCISES -> {
                     if (!exercisesState.isLoading && exercisesState.totalExerciseCount > 0) {
+                        val addExDesc = tr("Tambah Exercise", "Add Exercise")
                         ExtendedFloatingActionButton(
                             onClick = exercisesViewModel::onOpenCreateEditor,
-                            modifier = Modifier.semantics { contentDescription = "Add Exercise" },
+                            modifier = Modifier.semantics { contentDescription = addExDesc },
                             shape = MaterialTheme.shapes.large,
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -170,9 +175,10 @@ fun WorkoutScreen(
                 }
                 WorkoutMasterDataTab.CATEGORIES -> {
                     if (!categoriesState.isLoading && categoriesState.items.isNotEmpty()) {
+                        val addCatDesc = tr("Tambah Category", "Add Category")
                         ExtendedFloatingActionButton(
                             onClick = categoriesViewModel::onOpenCreateEditor,
-                            modifier = Modifier.semantics { contentDescription = "Add Category" },
+                            modifier = Modifier.semantics { contentDescription = addCatDesc },
                             shape = MaterialTheme.shapes.large,
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,

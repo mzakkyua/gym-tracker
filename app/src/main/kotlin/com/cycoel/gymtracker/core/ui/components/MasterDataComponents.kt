@@ -56,6 +56,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.cycoel.gymtracker.core.i18n.AppLocaleManager
+import com.cycoel.gymtracker.core.i18n.LocalAppLanguage
 import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
 import com.cycoel.gymtracker.domain.model.Category
@@ -66,6 +68,13 @@ fun ExerciseType.displayLabel(): String = when (this) {
     ExerciseType.WEIGHTED -> "Weighted"
     ExerciseType.BODYWEIGHT -> "Bodyweight"
     ExerciseType.DURATION -> "Duration"
+}
+
+@Composable
+fun ExerciseType.localizedLabel(): String = when (this) {
+    ExerciseType.WEIGHTED -> tr("Beban", "Weighted")
+    ExerciseType.BODYWEIGHT -> "Bodyweight"
+    ExerciseType.DURATION -> tr("Durasi", "Duration")
 }
 
 /**
@@ -119,7 +128,7 @@ fun ExerciseTypeChip(
     // Matches docs/design/1 · Dashboard & Master Data.png (Screen 5):
     // All ExerciseType badges use primaryContainer fill + primary text.
     CompactChip(
-        text = type.displayLabel(),
+        text = type.localizedLabel(),
         containerColor = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.primary,
         modifier = modifier,
@@ -242,7 +251,7 @@ fun EmptyStateCard(
 fun ConfirmDeleteDialog(
     title: String,
     message: String,
-    confirmLabel: String = "Delete Permanently",
+    confirmLabel: String = tr("Hapus Permanen", "Delete Permanently"),
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -264,7 +273,7 @@ fun ConfirmDeleteDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(tr("Batal", "Cancel"))
             }
         },
     )
@@ -285,14 +294,15 @@ fun CategoryNameDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
         title = { Text(text = title, style = MaterialTheme.typography.titleLarge) },
         text = {
+            val lang = LocalAppLanguage.current
             Column {
                 OutlinedTextField(
                     value = name,
                     onValueChange = onNameChange,
-                    label = { Text("Category Name") },
+                    label = { Text(tr("Nama Category", "Category Name")) },
                     singleLine = true,
                     isError = errorText != null,
-                    supportingText = errorText?.let { { Text(it) } },
+                    supportingText = errorText?.let { { Text(AppLocaleManager.localizeDomainError(it, lang)) } },
                     enabled = !isSaving,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -312,7 +322,7 @@ fun CategoryNameDialog(
                 onClick = onDismiss,
                 enabled = !isSaving,
             ) {
-                Text("Cancel")
+                Text(tr("Batal", "Cancel"))
             }
         },
     )
@@ -337,11 +347,16 @@ fun ExerciseEditorDialog(
         onDismissRequest = { if (!state.isSaving) onDismiss() },
         title = {
             Text(
-                text = if (state.isEditMode) "Edit Exercise" else "Create Exercise",
+                text = if (state.isEditMode) {
+                    tr("Edit Exercise", "Edit Exercise")
+                } else {
+                    tr("Buat Exercise", "Create Exercise")
+                },
                 style = MaterialTheme.typography.titleLarge,
             )
         },
         text = {
+            val lang = LocalAppLanguage.current
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -352,16 +367,16 @@ fun ExerciseEditorDialog(
                 OutlinedTextField(
                     value = state.name,
                     onValueChange = onNameChange,
-                    label = { Text("Exercise Name") },
+                    label = { Text(tr("Nama Exercise", "Exercise Name")) },
                     singleLine = true,
                     isError = state.nameError != null,
-                    supportingText = state.nameError?.let { { Text(it) } },
+                    supportingText = state.nameError?.let { { Text(AppLocaleManager.localizeDomainError(it, lang)) } },
                     enabled = !state.isSaving,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
                 Text(
-                    text = "Exercise Type",
+                    text = tr("Tipe Exercise", "Exercise Type"),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -374,7 +389,7 @@ fun ExerciseEditorDialog(
                             selected = state.type == type,
                             onClick = { onTypeChange(type) },
                             enabled = !state.isSaving,
-                            label = type.displayLabel(),
+                            label = type.localizedLabel(),
                         )
                     }
                 }
@@ -385,7 +400,10 @@ fun ExerciseEditorDialog(
                         color = MaterialTheme.colorScheme.primaryContainer,
                     ) {
                         Text(
-                            text = "Changing type applies to future workouts only. Historical sessions keep their recorded format.",
+                            text = tr(
+                                "Perubahan tipe hanya berlaku untuk latihan berikutnya. Sesi histori tetap mempertahankan format aslinya.",
+                                "Changing type applies to future workouts only. Historical sessions keep their recorded format.",
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(10.dp),
@@ -399,7 +417,7 @@ fun ExerciseEditorDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Categories (optional)",
+                        text = tr("Category (opsional)", "Categories (optional)"),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -413,13 +431,16 @@ fun ExerciseEditorDialog(
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Create Category")
+                        Text(tr("Buat Category", "Create Category"))
                     }
                 }
 
                 if (availableCategories.isEmpty()) {
                     Text(
-                        text = "No categories yet. You can create one above or leave uncategorized.",
+                        text = tr(
+                            "Belum ada category. Anda dapat membuat di atas atau membiarkannya tanpa category.",
+                            "No categories yet. You can create one above or leave uncategorized.",
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -460,7 +481,13 @@ fun ExerciseEditorDialog(
                 enabled = !state.isSaving,
                 shape = MaterialTheme.shapes.large,
             ) {
-                Text(if (state.isEditMode) "Save Changes" else "Create")
+                Text(
+                    if (state.isEditMode) {
+                        tr("Simpan Perubahan", "Save Changes")
+                    } else {
+                        tr("Buat", "Create")
+                    },
+                )
             }
         },
         dismissButton = {
@@ -468,18 +495,18 @@ fun ExerciseEditorDialog(
                 onClick = onDismiss,
                 enabled = !state.isSaving,
             ) {
-                Text("Cancel")
+                Text(tr("Batal", "Cancel"))
             }
         },
     )
 
     if (state.inlineCategoryDialogOpen) {
         CategoryNameDialog(
-            title = "Create Category",
+            title = tr("Buat Category", "Create Category"),
             name = state.inlineCategoryName,
             errorText = state.inlineCategoryError,
             isSaving = state.isCreatingInlineCategory,
-            confirmLabel = "Create",
+            confirmLabel = tr("Buat", "Create"),
             onNameChange = onInlineCategoryNameChange,
             onConfirm = onConfirmInlineCategory,
             onDismiss = onDismissInlineCategory,
@@ -577,20 +604,24 @@ fun DragReorderControls(
     val latestTotal by rememberUpdatedState(totalCount)
     val latestOnMove by rememberUpdatedState(onMove)
 
+    val dragDesc = tr("Geser untuk mengurutkan $itemLabel", "Drag to reorder $itemLabel")
+    val moveUpDesc = tr("Pindahkan $itemLabel ke atas", "Move $itemLabel up")
+    val moveDownDesc = tr("Pindahkan $itemLabel ke bawah", "Move $itemLabel down")
+
     Box(
         modifier = modifier
-            .size(40.dp)
+            .size(44.dp)
             .semantics {
-                contentDescription = "Drag to reorder $itemLabel"
+                contentDescription = dragDesc
                 val actions = mutableListOf<CustomAccessibilityAction>()
                 if (latestIndex > 0) {
-                    actions += CustomAccessibilityAction("Move $itemLabel up") {
+                    actions += CustomAccessibilityAction(moveUpDesc) {
                         latestOnMove(latestIndex, latestIndex - 1)
                         true
                     }
                 }
                 if (latestIndex < latestTotal - 1) {
-                    actions += CustomAccessibilityAction("Move $itemLabel down") {
+                    actions += CustomAccessibilityAction(moveDownDesc) {
                         latestOnMove(latestIndex, latestIndex + 1)
                         true
                     }

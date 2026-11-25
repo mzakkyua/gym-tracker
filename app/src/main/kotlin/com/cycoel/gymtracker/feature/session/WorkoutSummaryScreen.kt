@@ -55,9 +55,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cycoel.gymtracker.core.i18n.AppLocaleManager
+import com.cycoel.gymtracker.core.i18n.LocalAppLanguage
+import com.cycoel.gymtracker.core.i18n.LocalAppLocale
 import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.components.CompactChip
 import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
+import com.cycoel.gymtracker.domain.model.PersonalRecordType
 import com.cycoel.gymtracker.domain.model.SessionExerciseStatus
 import com.cycoel.gymtracker.domain.model.WeightUnit
 import com.cycoel.gymtracker.domain.pr.NewPersonalRecord
@@ -84,6 +88,8 @@ fun WorkoutSummaryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val extendedColors = LocalGymTrackerColors.current
+    val appLanguage = LocalAppLanguage.current
+    val appLocale = LocalAppLocale.current
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -93,9 +99,9 @@ fun WorkoutSummaryScreen(
         }
     }
 
-    LaunchedEffect(uiState.errorMessage) {
+    LaunchedEffect(uiState.errorMessage, appLanguage) {
         val msg = uiState.errorMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg)
+        snackbarHostState.showSnackbar(AppLocaleManager.localizeDomainError(msg, appLanguage))
         viewModel.onConsumeError()
     }
 
@@ -195,8 +201,14 @@ fun WorkoutSummaryScreen(
                                         .height(48.dp),
                                 ) {
                                     Text(
-                                        text = if (uiState.isSaving) "Saving..." else "Save Workout",
+                                        text = if (uiState.isSaving) {
+                                            tr("Menyimpan...", "Saving...")
+                                        } else {
+                                            tr("Simpan Latihan", "Save Workout")
+                                        },
                                         fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
@@ -227,12 +239,12 @@ fun WorkoutSummaryScreen(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "No workout summary available",
+                            text = tr("Ringkasan latihan tidak tersedia", "No workout summary available"),
                             style = MaterialTheme.typography.titleLarge,
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Button(onClick = onGoToDashboard, shape = MaterialTheme.shapes.large) {
-                            Text("Go to Dashboard")
+                            Text(tr("Ke Dashboard", "Go to Dashboard"))
                         }
                     }
                 }
@@ -267,7 +279,7 @@ fun WorkoutSummaryScreen(
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Text(
-                                        text = "Workout saved to History!",
+                                        text = tr("Latihan tersimpan ke History!", "Workout saved to History!"),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = extendedColors.success,
@@ -300,6 +312,7 @@ fun WorkoutSummaryScreen(
                                         startedAtEpochMs = uiState.startedAtEpochMs,
                                         endedAtEpochMs = uiState.endedAtEpochMs,
                                         timezoneId = uiState.timezoneId,
+                                        locale = appLocale,
                                     ),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -315,12 +328,12 @@ fun WorkoutSummaryScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 SummaryStatCard(
-                                    label = "Duration",
+                                    label = tr("Durasi", "Duration"),
                                     value = SetInputValidator.formatElapsedDuration(uiState.activeDurationSeconds),
                                     modifier = Modifier.weight(1f),
                                 )
                                 SummaryStatCard(
-                                    label = "Total Sets",
+                                    label = tr("Total Set", "Total Sets"),
                                     value = uiState.totalValidSets.toString(),
                                     modifier = Modifier.weight(1f),
                                 )
@@ -340,12 +353,12 @@ fun WorkoutSummaryScreen(
                                     modifier = Modifier.weight(1f),
                                 )
                                 SummaryStatCard(
-                                    label = "Completed",
+                                    label = tr("Selesai", "Completed"),
                                     value = uiState.completedExerciseCount.toString(),
                                     modifier = Modifier.weight(1f),
                                 )
                                 SummaryStatCard(
-                                    label = "Skipped",
+                                    label = tr("Dilewati", "Skipped"),
                                     value = uiState.skippedExerciseCount.toString(),
                                     modifier = Modifier.weight(1f),
                                 )
@@ -376,7 +389,7 @@ fun WorkoutSummaryScreen(
                                         .padding(14.dp),
                                 ) {
                                     Text(
-                                        text = "Workout Note",
+                                        text = tr("Catatan Latihan", "Workout Note"),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -410,14 +423,17 @@ fun WorkoutSummaryScreen(
             onDismissRequest = viewModel::onDismissDialogs,
             title = {
                 Text(
-                    text = "Incomplete sets found",
+                    text = tr("Set belum lengkap ditemukan", "Incomplete sets found"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
             },
             text = {
                 Text(
-                    text = "$count empty or incomplete $plural will be ignored. Valid uncompleted sets are automatically completed when saved.",
+                    text = tr(
+                        "$count set kosong atau belum lengkap akan diabaikan. Set valid yang belum dicentang akan otomatis ditandai selesai saat disimpan.",
+                        "$count empty or incomplete $plural will be ignored. Valid uncompleted sets are automatically completed when saved.",
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -427,7 +443,7 @@ fun WorkoutSummaryScreen(
                     onClick = viewModel::onConfirmSave,
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Save")
+                    Text(tr("Simpan", "Save"))
                 }
             },
             dismissButton = {
@@ -438,7 +454,7 @@ fun WorkoutSummaryScreen(
                     },
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Back to Edit")
+                    Text(tr("Kembali Edit", "Back to Edit"))
                 }
             },
         )
@@ -446,7 +462,12 @@ fun WorkoutSummaryScreen(
 
     // Explicit Save Confirmation (PRD §5.4) when all rows are valid
     if (uiState.showConfirmSaveDialog) {
-        val autoNote = if (uiState.autoCompletedValidCount > 0) {
+        val autoNoteId = if (uiState.autoCompletedValidCount > 0) {
+            " ${uiState.autoCompletedValidCount} set valid yang belum dicentang akan ditandai selesai secara otomatis."
+        } else {
+            ""
+        }
+        val autoNoteEn = if (uiState.autoCompletedValidCount > 0) {
             " ${uiState.autoCompletedValidCount} valid uncompleted set(s) will be marked completed automatically."
         } else {
             ""
@@ -455,14 +476,17 @@ fun WorkoutSummaryScreen(
             onDismissRequest = viewModel::onDismissDialogs,
             title = {
                 Text(
-                    text = "Save workout?",
+                    text = tr("Simpan latihan?", "Save workout?"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
             },
             text = {
                 Text(
-                    text = "Save this workout to your permanent History and update Personal Records.$autoNote",
+                    text = tr(
+                        "Simpan latihan ini ke History permanen dan perbarui Personal Records.$autoNoteId",
+                        "Save this workout to your permanent History and update Personal Records.$autoNoteEn",
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -472,7 +496,7 @@ fun WorkoutSummaryScreen(
                     onClick = viewModel::onConfirmSave,
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Save")
+                    Text(tr("Simpan", "Save"))
                 }
             },
             dismissButton = {
@@ -483,7 +507,7 @@ fun WorkoutSummaryScreen(
                     },
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Back to Edit")
+                    Text(tr("Kembali Edit", "Back to Edit"))
                 }
             },
         )
@@ -495,14 +519,17 @@ fun WorkoutSummaryScreen(
             onDismissRequest = viewModel::onDismissDialogs,
             title = {
                 Text(
-                    text = "No valid sets recorded",
+                    text = tr("Belum ada set valid", "No valid sets recorded"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
             },
             text = {
                 Text(
-                    text = "A workout must have at least one valid set before it can be saved. Return to edit your sets or discard this draft.",
+                    text = tr(
+                        "Latihan harus memiliki minimal satu set valid agar dapat disimpan. Kembali untuk mengedit set atau buang draft ini.",
+                        "A workout must have at least one valid set before it can be saved. Return to edit your sets or discard this draft.",
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -515,12 +542,12 @@ fun WorkoutSummaryScreen(
                     },
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Back to Edit")
+                    Text(tr("Kembali Edit", "Back to Edit"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = viewModel::onRequestDiscard) {
-                    Text("Discard Workout", color = MaterialTheme.colorScheme.error)
+                    Text(tr("Buang Latihan", "Discard Workout"), color = MaterialTheme.colorScheme.error)
                 }
             },
         )
@@ -576,8 +603,17 @@ private fun NewPersonalRecordsCard(
     unit: WeightUnit,
 ) {
     val extendedColors = LocalGymTrackerColors.current
+    val appLanguage = LocalAppLanguage.current
     val groupedLines = records.groupBy { it.exerciseName }.map { (exName, list) ->
-        val items = list.joinToString(" · ") { "${it.label()} ${it.formatValue(unit)}" }
+        val items = list.joinToString(" · ") { record ->
+            val recLabel = when (record.recordType) {
+                PersonalRecordType.MAX_WEIGHT -> AppLocaleManager.pick(appLanguage, "Berat Maks", "Max Weight")
+                PersonalRecordType.MAX_REPS -> AppLocaleManager.pick(appLanguage, "Reps Maks", "Max Reps")
+                PersonalRecordType.MAX_VOLUME -> AppLocaleManager.pick(appLanguage, "Volume Maks", "Max Volume")
+                PersonalRecordType.MAX_DURATION -> AppLocaleManager.pick(appLanguage, "Durasi Maks", "Max Duration")
+            }
+            "$recLabel ${record.formatValue(unit)}"
+        }
         "$exName · $items"
     }
 
@@ -601,11 +637,10 @@ private fun NewPersonalRecordsCard(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (records.size == 1) {
-                        "1 new Personal Record"
-                    } else {
-                        "${records.size} new Personal Records"
-                    },
+                    text = tr(
+                        "${records.size} Personal Record baru",
+                        if (records.size == 1) "1 new Personal Record" else "${records.size} new Personal Records",
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -659,14 +694,18 @@ private fun ExpandableSummaryExerciseCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 CompactChip(
-                    text = if (isCompleted) "Completed" else "Skipped",
+                    text = if (isCompleted) tr("Selesai", "Completed") else tr("Dilewati", "Skipped"),
                     containerColor = if (isCompleted) extendedColors.successContainer else extendedColors.surfaceAlt,
                     contentColor = if (isCompleted) extendedColors.success else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
                     imageVector = if (detail.isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = if (detail.isExpanded) "Collapse ${detail.name}" else "Expand ${detail.name}",
+                    contentDescription = if (detail.isExpanded) {
+                        tr("Tutup ${detail.name}", "Collapse ${detail.name}")
+                    } else {
+                        tr("Buka ${detail.name}", "Expand ${detail.name}")
+                    },
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),
                 )
@@ -676,7 +715,7 @@ private fun ExpandableSummaryExerciseCard(
                 Spacer(modifier = Modifier.height(8.dp))
                 if (detail.setDescriptions.isEmpty()) {
                     Text(
-                        text = "No valid sets recorded.",
+                        text = tr("Tidak ada set valid tercatat.", "No valid sets recorded."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -700,12 +739,13 @@ private fun formatSessionDateRange(
     startedAtEpochMs: Long,
     endedAtEpochMs: Long,
     timezoneId: String,
+    locale: Locale,
 ): String {
     if (startedAtEpochMs <= 0L) return ""
     val zone = runCatching { ZoneId.of(timezoneId) }.getOrDefault(ZoneId.systemDefault())
     val startZdt = Instant.ofEpochMilli(startedAtEpochMs).atZone(zone)
     val endZdt = Instant.ofEpochMilli(endedAtEpochMs).atZone(zone)
-    val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
-    val timeFmt = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
+    val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", locale)
+    val timeFmt = DateTimeFormatter.ofPattern("HH:mm", locale)
     return "${startZdt.format(dateFmt)} · ${startZdt.format(timeFmt)} – ${endZdt.format(timeFmt)}"
 }

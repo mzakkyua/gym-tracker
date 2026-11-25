@@ -2,6 +2,7 @@ package com.cycoel.gymtracker.feature.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cycoel.gymtracker.core.i18n.AppLocaleManager
 import com.cycoel.gymtracker.core.time.ClockProvider
 import com.cycoel.gymtracker.domain.analytics.DashboardAggregator
 import com.cycoel.gymtracker.domain.analytics.DashboardPeriod
@@ -9,7 +10,6 @@ import com.cycoel.gymtracker.domain.history.PendingSessionDeletionCoordinator
 import com.cycoel.gymtracker.domain.repository.PreferencesRepository
 import com.cycoel.gymtracker.domain.repository.WorkoutSessionRepository
 import com.cycoel.gymtracker.domain.workout.WorkoutCalculations
-import com.cycoel.gymtracker.feature.history.HistoryViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.text.NumberFormat
 import java.time.Instant
@@ -49,12 +49,18 @@ class DashboardViewModel @Inject constructor(
             today = today,
         )
 
+        val locale = AppLocaleManager.javaLocale(prefs.language)
+        val recentDateFormatter = DateTimeFormatter.ofPattern("EEE, d MMM", locale)
         val numberFmt = NumberFormat.getIntegerInstance(Locale.US)
         val recentUi = summary.recentWorkout?.let { recent ->
-            val dateText = recent.date.format(RECENT_DATE_FORMATTER)
-            val durText = HistoryViewModel.formatMinutesDuration(recent.activeDurationSeconds)
+            val dateText = recent.date.format(recentDateFormatter)
+            val durText = AppLocaleManager.formatMinutesDuration(recent.activeDurationSeconds, prefs.language)
             val volText = WorkoutCalculations.formatVolume(recent.totalVolumeMgReps, prefs.weightUnit)
-            val exLabel = if (recent.exerciseCount == 1) "1 exercise" else "${recent.exerciseCount} exercises"
+            val exLabel = AppLocaleManager.pick(
+                prefs.language,
+                "${recent.exerciseCount} exercise",
+                if (recent.exerciseCount == 1) "1 exercise" else "${recent.exerciseCount} exercises",
+            )
             DashboardRecentWorkoutUi(
                 sessionId = recent.sessionId,
                 planName = recent.planName,
@@ -63,7 +69,8 @@ class DashboardViewModel @Inject constructor(
             )
         }
 
-        val freqFormatted = String.format(Locale.US, "%.1f / wk", summary.workoutsPerWeek)
+        val freqUnit = AppLocaleManager.pick(prefs.language, "/mgg", "/wk")
+        val freqFormatted = String.format(Locale.US, "%.1f%s", summary.workoutsPerWeek, freqUnit)
 
         DashboardUiState(
             isLoading = false,
@@ -74,9 +81,9 @@ class DashboardViewModel @Inject constructor(
             totalRepsFormatted = numberFmt.format(summary.totalReps),
             totalVolumeFormatted = WorkoutCalculations.formatVolume(summary.totalVolumeMgReps, prefs.weightUnit),
             avgDurationFormatted = if (summary.workoutCount > 0) {
-                HistoryViewModel.formatMinutesDuration(summary.averageDurationSeconds)
+                AppLocaleManager.formatMinutesDuration(summary.averageDurationSeconds, prefs.language)
             } else {
-                "0 min"
+                AppLocaleManager.pick(prefs.language, "0 mnt", "0 min")
             },
             weekDays = summary.weekDays,
             recentWorkout = recentUi,
@@ -89,10 +96,5 @@ class DashboardViewModel @Inject constructor(
 
     fun onSelectPeriod(period: DashboardPeriod) {
         selectedPeriodFlow.value = period
-    }
-
-    companion object {
-        private val RECENT_DATE_FORMATTER: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
     }
 }

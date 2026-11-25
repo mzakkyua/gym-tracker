@@ -14,11 +14,11 @@ data class DashboardUiState(
     val isLoading: Boolean = true,
     val selectedPeriod: DashboardPeriod = DashboardPeriod.THIS_MONTH,
     val workoutCount: Int = 0,
-    val frequencyLabel: String = "0 / wk",
+    val frequencyLabel: String = "—",
     val totalSets: Int = 0,
     val totalRepsFormatted: String = "0",
     val totalVolumeFormatted: String = "0 kg",
-    val avgDurationFormatted: String = "0 min",
+    val avgDurationFormatted: String = "—",
     val weekDays: List<DashboardWeekDay> = emptyList(),
     val recentWorkout: DashboardRecentWorkoutUi? = null,
 )

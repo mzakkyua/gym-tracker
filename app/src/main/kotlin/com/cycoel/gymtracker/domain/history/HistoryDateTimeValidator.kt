@@ -15,6 +15,12 @@ data class EditableSessionDateTime(
     val zoneId: ZoneId,
 )
 
+enum class DateTimeValidationErrorType {
+    FUTURE_DATE,
+    END_BEFORE_START,
+    FUTURE_TIME,
+}
+
 sealed interface DateTimeValidationResult {
     data class Valid(
         val startedAtEpochMs: Long,
@@ -25,6 +31,7 @@ sealed interface DateTimeValidationResult {
 
     data class Invalid(
         val message: String,
+        val errorType: DateTimeValidationErrorType = DateTimeValidationErrorType.END_BEFORE_START,
     ) : DateTimeValidationResult
 }
 
@@ -75,7 +82,10 @@ object HistoryDateTimeValidator {
     ): DateTimeValidationResult {
         val today = Instant.ofEpochMilli(nowEpochMs).atZone(zoneId).toLocalDate()
         if (date.isAfter(today)) {
-            return DateTimeValidationResult.Invalid("Future dates are not allowed.")
+            return DateTimeValidationResult.Invalid(
+                message = "Future dates are not allowed.",
+                errorType = DateTimeValidationErrorType.FUTURE_DATE,
+            )
         }
 
         val startZdt = date.atTime(startTime).atZone(zoneId)
@@ -87,11 +97,15 @@ object HistoryDateTimeValidator {
 
         if (endedAtEpochMs < startedAtEpochMs) {
             return DateTimeValidationResult.Invalid(
-                "End time cannot be before start time. Enable 'Ends next day' for midnight-crossing sessions.",
+                message = "End time cannot be before start time. Enable 'Ends next day' for midnight-crossing sessions.",
+                errorType = DateTimeValidationErrorType.END_BEFORE_START,
             )
         }
         if (startedAtEpochMs > nowEpochMs || endedAtEpochMs > nowEpochMs) {
-            return DateTimeValidationResult.Invalid("Future dates and times are not allowed.")
+            return DateTimeValidationResult.Invalid(
+                message = "Future dates and times are not allowed.",
+                errorType = DateTimeValidationErrorType.FUTURE_TIME,
+            )
         }
 
         return DateTimeValidationResult.Valid(

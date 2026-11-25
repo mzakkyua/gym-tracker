@@ -92,6 +92,7 @@ class DataManagementViewModel @Inject constructor(
             busyLabel = local.busyLabel,
             storedAutoBackupCount = overview.storedBackupCount,
             maxAutoBackupCount = overview.maxRetentionCount,
+            lastSuccessEpochMs = overview.lastSuccessEpochMs,
             lastSuccessFormatted = formattedSuccess,
             lastFailureMessage = overview.lastFailureMessage,
             retryPending = overview.retryPending,

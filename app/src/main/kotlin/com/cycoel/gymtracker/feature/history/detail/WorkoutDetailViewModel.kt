@@ -3,9 +3,11 @@ package com.cycoel.gymtracker.feature.history.detail
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cycoel.gymtracker.core.i18n.AppLocaleManager
 import com.cycoel.gymtracker.domain.history.HistoryDateTimeValidator
 import com.cycoel.gymtracker.domain.history.HistoryFilterEngine
 import com.cycoel.gymtracker.domain.history.PendingSessionDeletionCoordinator
+import com.cycoel.gymtracker.domain.model.PersonalRecordType
 import com.cycoel.gymtracker.domain.pr.PersonalRecordCalculator
 import com.cycoel.gymtracker.domain.repository.ExerciseRepository
 import com.cycoel.gymtracker.domain.repository.PreferencesRepository
@@ -15,7 +17,6 @@ import com.cycoel.gymtracker.domain.workout.WorkoutCalculations
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,12 +67,23 @@ class WorkoutDetailViewModel @Inject constructor(
             .computeHighlightsBySession(visibleSessions)[session.id]
             .orEmpty()
 
+        val locale = AppLocaleManager.javaLocale(prefs.language)
+        val dateFormatter = DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", locale)
+        val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", locale)
         val zone = HistoryDateTimeValidator.resolveSessionZoneId(session)
         val startZdt = Instant.ofEpochMilli(session.startedAtEpochMs).atZone(zone)
         val endZdt = Instant.ofEpochMilli(session.endedAtEpochMs).atZone(zone)
         val crossesMidnight = endZdt.toLocalDate().isAfter(startZdt.toLocalDate())
-        val endTimeText = endZdt.format(TIME_FORMATTER) + if (crossesMidnight) " (+1d)" else ""
+        val nextDaySuffix = if (crossesMidnight) AppLocaleManager.pick(prefs.language, " (+1h)", " (+1d)") else ""
+        val endTimeText = endZdt.format(timeFormatter) + nextDaySuffix
         val activeDurationText = SetInputValidator.formatElapsedDuration(session.activeDurationSeconds)
+
+        fun localizedPrBadge(type: PersonalRecordType): String = when (type) {
+            PersonalRecordType.MAX_WEIGHT -> AppLocaleManager.pick(prefs.language, "PR Berat Maks", "PR Max Weight")
+            PersonalRecordType.MAX_REPS -> AppLocaleManager.pick(prefs.language, "PR Reps Maks", "PR Max Reps")
+            PersonalRecordType.MAX_VOLUME -> AppLocaleManager.pick(prefs.language, "PR Volume Maks", "PR Max Volume")
+            PersonalRecordType.MAX_DURATION -> AppLocaleManager.pick(prefs.language, "PR Durasi Maks", "PR Max Duration")
+        }
 
         val exerciseCards = session.exercises
             .sortedBy { it.position }
@@ -79,14 +91,14 @@ class WorkoutDetailViewModel @Inject constructor(
                 val exHighlights = highlights.filter { it.sessionExerciseId == exercise.id }
                 val exerciseLevelBadges = exHighlights
                     .filter { it.sourceSetId == null }
-                    .map { it.badgeLabel() }
+                    .map { localizedPrBadge(it.recordType) }
 
                 val setRows = exercise.sets
                     .sortedBy { it.position }
                     .mapIndexed { idx, set ->
                         val setBadges = exHighlights
                             .filter { it.sourceSetId == set.id }
-                            .map { it.badgeLabel() }
+                            .map { localizedPrBadge(it.recordType) }
                         WorkoutDetailSetUi(
                             setId = set.id,
                             setNumber = idx + 1,
@@ -109,13 +121,14 @@ class WorkoutDetailViewModel @Inject constructor(
                 )
             }
 
+        val activeLabel = AppLocaleManager.pick(prefs.language, "Durasi Aktif", "Active Duration")
         WorkoutDetailUiState(
             isLoading = false,
             notFound = false,
             sessionId = session.id,
             planName = session.planNameSnapshot,
-            formattedDate = startZdt.format(DATE_FORMATTER),
-            formattedTimeAndDuration = "${startZdt.format(TIME_FORMATTER)} – $endTimeText · Active Duration $activeDurationText",
+            formattedDate = startZdt.format(dateFormatter),
+            formattedTimeAndDuration = "${startZdt.format(timeFormatter)} – $endTimeText · $activeLabel $activeDurationText",
             totalSets = WorkoutCalculations.calculateSessionTotalValidSets(session),
             totalReps = WorkoutCalculations.calculateSessionTotalReps(session),
             formattedVolume = WorkoutCalculations.formatVolume(
@@ -155,9 +168,5 @@ class WorkoutDetailViewModel @Inject constructor(
 
     companion object {
         const val ARG_SESSION_ID = "sessionId"
-        private val DATE_FORMATTER: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", Locale.ENGLISH)
-        private val TIME_FORMATTER: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
     }
 }

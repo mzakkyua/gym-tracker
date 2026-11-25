@@ -72,10 +72,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cycoel.gymtracker.core.i18n.AppLocaleManager
+import com.cycoel.gymtracker.core.i18n.LocalAppLanguage
+import com.cycoel.gymtracker.core.i18n.LocalAppLocale
+import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.components.CompactChip
 import com.cycoel.gymtracker.core.ui.components.EmptyStateCard
 import com.cycoel.gymtracker.core.ui.components.GymTrackerFilterChip
 import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
+import com.cycoel.gymtracker.domain.history.DateTimeValidationErrorType
 import com.cycoel.gymtracker.domain.model.BodyweightMode
 import com.cycoel.gymtracker.domain.model.ExerciseType
 import com.cycoel.gymtracker.domain.model.WeightUnit
@@ -86,7 +91,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /**
  * Limited History Editing screen matching Figma `3 · History, Calendar & Analytics.png` Screen 3
@@ -104,6 +108,8 @@ fun EditWorkoutScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val appLanguage = LocalAppLanguage.current
+    val appLocale = LocalAppLocale.current
 
     var showDatePicker by remember { mutableStateOf(false) }
     var showStartTimePicker by remember { mutableStateOf(false) }
@@ -123,9 +129,9 @@ fun EditWorkoutScreen(
         }
     }
 
-    LaunchedEffect(uiState.errorMessage) {
+    LaunchedEffect(uiState.errorMessage, appLanguage) {
         val msg = uiState.errorMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg)
+        snackbarHostState.showSnackbar(AppLocaleManager.localizeDomainError(msg, appLanguage))
         viewModel.onConsumeError()
     }
 
@@ -137,9 +143,11 @@ fun EditWorkoutScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Edit Workout",
+                        text = tr("Edit Latihan", "Edit Workout"),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 navigationIcon = {
@@ -149,7 +157,7 @@ fun EditWorkoutScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Close",
+                            contentDescription = tr("Tutup", "Close"),
                         )
                     }
                 },
@@ -160,7 +168,11 @@ fun EditWorkoutScreen(
                             enabled = !uiState.isSaving,
                         ) {
                             Text(
-                                text = if (uiState.isSaving) "Saving..." else "Save Changes",
+                                text = if (uiState.isSaving) {
+                                    tr("Menyimpan...", "Saving...")
+                                } else {
+                                    tr("Simpan", "Save Changes")
+                                },
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.primary,
@@ -196,17 +208,22 @@ fun EditWorkoutScreen(
                 ) {
                     EmptyStateCard(
                         icon = Icons.Default.History,
-                        title = "Workout not found",
-                        description = "This workout session could not be loaded for editing.",
-                        actionLabel = "Go Back",
+                        title = tr("Latihan tidak ditemukan", "Workout not found"),
+                        description = tr(
+                            "Sesi latihan ini tidak dapat dimuat untuk diedit.",
+                            "This workout session could not be loaded for editing.",
+                        ),
+                        actionLabel = tr("Kembali", "Go Back"),
                         onAction = onNavigateBack,
                     )
                 }
             }
 
             else -> {
-                val dateFmt = remember { DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH) }
-                val timeFmt = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH) }
+                val dateFmt = remember(appLocale) { DateTimeFormatter.ofPattern("d MMM yyyy", appLocale) }
+                val timeFmt = remember(appLocale) { DateTimeFormatter.ofPattern("HH:mm", appLocale) }
+                val isDateFieldError = uiState.dateTimeErrorType == DateTimeValidationErrorType.FUTURE_DATE ||
+                    uiState.dateTimeErrorType == DateTimeValidationErrorType.FUTURE_TIME
 
                 LazyColumn(
                     modifier = Modifier
@@ -224,23 +241,23 @@ fun EditWorkoutScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 PickerFieldBox(
-                                    label = "Date",
+                                    label = tr("Tanggal", "Date"),
                                     value = uiState.date.format(dateFmt),
-                                    isError = uiState.dateTimeError != null &&
-                                        uiState.dateTimeError!!.contains("Future", ignoreCase = true),
+                                    isError = isDateFieldError,
                                     onClick = { showDatePicker = true },
                                     modifier = Modifier.weight(1.3f),
                                 )
                                 PickerFieldBox(
-                                    label = "Start",
+                                    label = tr("Mulai", "Start"),
                                     value = uiState.startTime.format(timeFmt),
                                     isError = false,
                                     onClick = { showStartTimePicker = true },
                                     modifier = Modifier.weight(1f),
                                 )
+                                val nextDayTag = if (uiState.endsNextDay) tr(" +1h", " +1d") else ""
                                 PickerFieldBox(
-                                    label = "End",
-                                    value = uiState.endTime.format(timeFmt) + if (uiState.endsNextDay) " +1d" else "",
+                                    label = tr("Selesai", "End"),
+                                    value = uiState.endTime.format(timeFmt) + nextDayTag,
                                     isError = uiState.dateTimeError != null,
                                     onClick = { showEndTimePicker = true },
                                     modifier = Modifier.weight(1f),
@@ -249,24 +266,30 @@ fun EditWorkoutScreen(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 GymTrackerFilterChip(
                                     selected = uiState.endsNextDay,
-                                    label = "Ends next day (+1d)",
+                                    label = tr("Berakhir besok (+1h)", "Ends next day (+1d)"),
                                     onClick = { viewModel.onToggleEndsNextDay(!uiState.endsNextDay) },
                                 )
+                                Spacer(modifier = Modifier.weight(1f))
                                 Text(
-                                    text = "Active: ${uiState.activeDurationFormatted}",
+                                    text = tr(
+                                        "Aktif: ${uiState.activeDurationFormatted}",
+                                        "Active: ${uiState.activeDurationFormatted}",
+                                    ),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
 
                             if (uiState.dateTimeError != null) {
                                 Text(
-                                    text = uiState.dateTimeError!!,
+                                    text = AppLocaleManager.localizeDomainError(uiState.dateTimeError!!, appLanguage),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.error,
                                 )
@@ -280,9 +303,14 @@ fun EditWorkoutScreen(
                             value = uiState.note,
                             onValueChange = viewModel::onNoteChange,
                             label = {
-                                Text("Workout Note (${uiState.note.length}/${WorkoutSessionEngine.MAX_NOTE_LENGTH})")
+                                Text(
+                                    tr(
+                                        "Catatan Latihan (${uiState.note.length}/${WorkoutSessionEngine.MAX_NOTE_LENGTH})",
+                                        "Workout Note (${uiState.note.length}/${WorkoutSessionEngine.MAX_NOTE_LENGTH})",
+                                    ),
+                                )
                             },
-                            placeholder = { Text("Add session notes...") },
+                            placeholder = { Text(tr("Tambahkan catatan sesi...", "Add session notes...")) },
                             minLines = 2,
                             maxLines = 4,
                             shape = MaterialTheme.shapes.medium,
@@ -323,7 +351,10 @@ fun EditWorkoutScreen(
                     // Locked structure disclaimer matching Figma Screen 3 footer
                     item(key = "locked_structure_footer") {
                         Text(
-                            text = "Exercises cannot be added, removed, or replaced. Newly added empty or incomplete sets are ignored after confirmation. Active Duration is stored separately and unchanged by date/time edits.",
+                            text = tr(
+                                "Exercise tidak dapat ditambah, dihapus, atau diganti. Set baru yang kosong atau belum lengkap akan diabaikan setelah konfirmasi. Durasi Aktif tersimpan terpisah dan tidak berubah oleh edit tanggal/waktu.",
+                                "Exercises cannot be added, removed, or replaced. Newly added empty or incomplete sets are ignored after confirmation. Active Duration is stored separately and unchanged by date/time edits.",
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
@@ -355,7 +386,7 @@ fun EditWorkoutScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel")
+                    Text(tr("Batal", "Cancel"))
                 }
             },
         ) {
@@ -365,7 +396,7 @@ fun EditWorkoutScreen(
 
     if (showStartTimePicker) {
         TimePickerDialog(
-            title = "Start Time",
+            title = tr("Waktu Mulai", "Start Time"),
             initialTime = uiState.startTime,
             onConfirm = { h, m ->
                 viewModel.onStartTimeSelected(h, m)
@@ -377,7 +408,7 @@ fun EditWorkoutScreen(
 
     if (showEndTimePicker) {
         TimePickerDialog(
-            title = "End Time",
+            title = tr("Waktu Selesai", "End Time"),
             initialTime = uiState.endTime,
             onConfirm = { h, m ->
                 viewModel.onEndTimeSelected(h, m)
@@ -394,14 +425,17 @@ fun EditWorkoutScreen(
             onDismissRequest = viewModel::onDismissDialogs,
             title = {
                 Text(
-                    text = "Incomplete sets found",
+                    text = tr("Set belum lengkap ditemukan", "Incomplete sets found"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
             },
             text = {
                 Text(
-                    text = "$count empty or incomplete $plural will be ignored when saving changes. Valid sets will be saved as Completed and Personal Records will recalculate.",
+                    text = tr(
+                        "$count set kosong atau belum lengkap akan diabaikan saat menyimpan perubahan. Set valid akan disimpan sebagai Selesai dan Personal Records akan dihitung ulang.",
+                        "$count empty or incomplete $plural will be ignored when saving changes. Valid sets will be saved as Completed and Personal Records will recalculate.",
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -411,7 +445,7 @@ fun EditWorkoutScreen(
                     onClick = viewModel::onConfirmSaveWithIgnoredSets,
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Save Changes")
+                    Text(tr("Simpan Perubahan", "Save Changes"))
                 }
             },
             dismissButton = {
@@ -419,7 +453,7 @@ fun EditWorkoutScreen(
                     onClick = viewModel::onDismissDialogs,
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Back to Edit")
+                    Text(tr("Kembali Edit", "Back to Edit"))
                 }
             },
         )
@@ -430,14 +464,17 @@ fun EditWorkoutScreen(
             onDismissRequest = viewModel::onDismissDialogs,
             title = {
                 Text(
-                    text = "No valid sets recorded",
+                    text = tr("Belum ada set valid", "No valid sets recorded"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
             },
             text = {
                 Text(
-                    text = "A workout must contain at least one valid set. Add or complete a valid set before saving changes.",
+                    text = tr(
+                        "Latihan harus memiliki minimal satu set valid. Tambahkan atau lengkapi set valid sebelum menyimpan perubahan.",
+                        "A workout must contain at least one valid set. Add or complete a valid set before saving changes.",
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -458,14 +495,17 @@ fun EditWorkoutScreen(
             onDismissRequest = viewModel::onDismissDialogs,
             title = {
                 Text(
-                    text = "Discard changes?",
+                    text = tr("Buang perubahan?", "Discard changes?"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
             },
             text = {
                 Text(
-                    text = "You have unsaved edits to this workout session. Discard them and go back?",
+                    text = tr(
+                        "Anda memiliki perubahan yang belum disimpan pada sesi latihan ini. Buang perubahan dan kembali?",
+                        "You have unsaved edits to this workout session. Discard them and go back?",
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -475,7 +515,7 @@ fun EditWorkoutScreen(
                     onClick = viewModel::onConfirmDiscardChanges,
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Discard")
+                    Text(tr("Buang", "Discard"))
                 }
             },
             dismissButton = {
@@ -483,7 +523,7 @@ fun EditWorkoutScreen(
                     onClick = viewModel::onDismissDialogs,
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Keep Editing")
+                    Text(tr("Lanjutkan Edit", "Keep Editing"))
                 }
             },
         )
@@ -569,7 +609,7 @@ private fun TimePickerDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(tr("Batal", "Cancel"))
             }
         },
     )
@@ -615,7 +655,7 @@ private fun EditableExerciseCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 CompactChip(
-                    text = "Structure locked",
+                    text = tr("Struktur terkunci", "Structure locked"),
                     containerColor = extendedColors.surfaceAlt,
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -623,7 +663,10 @@ private fun EditableExerciseCard(
 
             if (exercise.sets.isEmpty()) {
                 Text(
-                    text = "No sets (exercise will be marked Skipped unless you add a valid set).",
+                    text = tr(
+                        "Belum ada set (exercise akan ditandai Dilewati kecuali Anda menambah set valid).",
+                        "No sets (exercise will be marked Skipped unless you add a valid set).",
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -682,7 +725,7 @@ private fun EditableExerciseCard(
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
-                                text = "+$unitHeader (OPT)",
+                                text = tr("+$unitHeader (OPS)", "+$unitHeader (OPT)"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
@@ -690,7 +733,7 @@ private fun EditableExerciseCard(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.width(36.dp))
+                    Spacer(modifier = Modifier.width(44.dp))
                 }
 
                 exercise.sets.forEachIndexed { idx, set ->
@@ -716,7 +759,7 @@ private fun EditableExerciseCard(
                     .height(44.dp),
             ) {
                 Text(
-                    text = "Add Set",
+                    text = tr("Tambah Set", "Add Set"),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
@@ -829,21 +872,22 @@ private fun EditableSetRow(
 
             IconButton(
                 onClick = onDelete,
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(44.dp),
             ) {
                 Icon(
                     imageVector = Icons.Default.DeleteOutline,
-                    contentDescription = "Delete set $setNumber",
+                    contentDescription = tr("Hapus set $setNumber", "Delete set $setNumber"),
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(20.dp),
                 )
             }
         }
 
+        val appLanguage = LocalAppLanguage.current
         val rowError = set.weightError ?: set.repsError ?: set.durationError
         if (rowError != null) {
             Text(
-                text = rowError,
+                text = AppLocaleManager.localizeDomainError(rowError, appLanguage),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(start = 28.dp),
@@ -909,9 +953,9 @@ private fun BodyweightModeSelectorChip(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val label = when (selected) {
-        BodyweightMode.REPS_ONLY -> "Reps Only"
-        BodyweightMode.ADDED_WEIGHT -> "Added Wt"
-        BodyweightMode.ASSISTED_WEIGHT -> "Assisted"
+        BodyweightMode.REPS_ONLY -> tr("Reps Saja", "Reps Only")
+        BodyweightMode.ADDED_WEIGHT -> tr("Beban +", "Added Wt")
+        BodyweightMode.ASSISTED_WEIGHT -> tr("Bantuan -", "Assisted")
     }
 
     Box(modifier = modifier) {
@@ -941,7 +985,7 @@ private fun BodyweightModeSelectorChip(
                 )
                 Icon(
                     imageVector = Icons.Default.ArrowDropDown,
-                    contentDescription = "Select bodyweight mode",
+                    contentDescription = tr("Pilih mode bodyweight", "Select bodyweight mode"),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp),
                 )
@@ -954,9 +998,9 @@ private fun BodyweightModeSelectorChip(
         ) {
             BodyweightMode.entries.forEach { mode ->
                 val itemLabel = when (mode) {
-                    BodyweightMode.REPS_ONLY -> "Reps Only"
-                    BodyweightMode.ADDED_WEIGHT -> "Added Weight"
-                    BodyweightMode.ASSISTED_WEIGHT -> "Assisted Weight"
+                    BodyweightMode.REPS_ONLY -> tr("Reps Saja", "Reps Only")
+                    BodyweightMode.ADDED_WEIGHT -> tr("Beban Tambahan (+)", "Added Weight")
+                    BodyweightMode.ASSISTED_WEIGHT -> tr("Beban Bantuan (-)", "Assisted Weight")
                 }
                 DropdownMenuItem(
                     text = { Text(itemLabel) },

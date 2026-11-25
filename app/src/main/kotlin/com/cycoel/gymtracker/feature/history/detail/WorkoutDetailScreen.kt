@@ -140,9 +140,9 @@ fun WorkoutDetailScreen(
                 ) {
                     EmptyStateCard(
                         icon = Icons.Default.History,
-                        title = "Workout not found",
-                        description = "This workout session may have been deleted.",
-                        actionLabel = "Go Back",
+                        title = tr("Latihan tidak ditemukan", "Workout not found"),
+                        description = tr("Sesi latihan ini mungkin telah dihapus.", "This workout session may have been deleted."),
+                        actionLabel = tr("Kembali", "Go Back"),
                         onAction = onNavigateBack,
                     )
                 }
@@ -192,7 +192,7 @@ fun WorkoutDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             DetailMetricCard(
-                                label = "Sets",
+                                label = tr("Set", "Sets"),
                                 value = uiState.totalSets.toString(),
                                 modifier = Modifier.weight(1f),
                             )
@@ -224,7 +224,7 @@ fun WorkoutDetailScreen(
                                         .padding(16.dp),
                                 ) {
                                     Text(
-                                        text = "Workout Note",
+                                        text = tr("Catatan Latihan", "Workout Note"),
                                         style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontWeight = FontWeight.SemiBold,
@@ -250,9 +250,12 @@ fun WorkoutDetailScreen(
 
     if (uiState.showDeleteConfirmDialog) {
         ConfirmDeleteDialog(
-            title = "Delete workout?",
-            message = "Delete \"${uiState.planName}\" (${uiState.formattedDate})? Master plans, exercises, and categories will not be deleted. Statistics and Personal Records will recalculate.",
-            confirmLabel = "Delete",
+            title = tr("Hapus latihan?", "Delete workout?"),
+            message = tr(
+                "Hapus \"${uiState.planName}\" (${uiState.formattedDate})? Master plan, exercise, dan category tidak ikut terhapus. Statistik dan Personal Records akan dihitung ulang.",
+                "Delete \"${uiState.planName}\" (${uiState.formattedDate})? Master plans, exercises, and categories will not be deleted. Statistics and Personal Records will recalculate.",
+            ),
+            confirmLabel = tr("Hapus", "Delete"),
             onConfirm = viewModel::onConfirmDelete,
             onDismiss = viewModel::onDismissDelete,
         )
@@ -328,7 +331,7 @@ private fun DetailExerciseCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 CompactChip(
-                    text = if (isCompleted) "Completed" else "Skipped",
+                    text = if (isCompleted) tr("Selesai", "Completed") else tr("Dilewati", "Skipped"),
                     containerColor = if (isCompleted) extendedColors.successContainer else extendedColors.surfaceAlt,
                     contentColor = if (isCompleted) extendedColors.success else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
