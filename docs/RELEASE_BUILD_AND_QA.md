@@ -3,7 +3,7 @@
 **App:** Gym Tracker (`com.cycoel.gymtracker`)  
 **Version:** `0.1.0` (`versionCode = 1`)  
 **SDK Targets:** `minSdk = 26` (Android 8.0), `targetSdk = 36`, `compileSdk = 36`  
-**Database Schema:** `GymTrackerDatabase` v1 (`app/schemas/com.cycoel.gymtracker.data.local.db.GymTrackerDatabase/1.json`, no destructive migration)  
+**Database Schema:** `GymTrackerDatabase` v1 (`app/schemas/com.cycoel.gymtracker.data.local.database.GymTrackerDatabase/1.json`, no destructive migration)  
 **QA Date:** 2026-11-25
 
 ---
