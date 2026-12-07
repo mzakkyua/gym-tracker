@@ -1,5 +1,10 @@
 package com.cycoel.gymtracker.feature.history
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,10 +14,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -62,7 +69,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -105,12 +114,15 @@ fun HistoryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val appLanguage = LocalAppLanguage.current
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
+                scrollBehavior = scrollBehavior,
                 title = {
                     Text(
                         text = "History",
@@ -148,6 +160,7 @@ fun HistoryScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
                 ),
             )
         },
@@ -155,7 +168,9 @@ fun HistoryScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .imePadding(),
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Search Bar (Plan name + cross-session Exercise search)
@@ -205,28 +220,28 @@ fun HistoryScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    item(key = "filter_date") {
+                    item(key = "filter_date", contentType = "filter_chip") {
                         GymTrackerFilterChip(
                             selected = uiState.criteria.hasActiveDateFilter,
                             label = dateLabel,
                             onClick = viewModel::onOpenDateFilter,
                         )
                     }
-                    item(key = "filter_plan") {
+                    item(key = "filter_plan", contentType = "filter_chip") {
                         GymTrackerFilterChip(
                             selected = uiState.criteria.selectedPlanKey != null,
                             label = uiState.selectedPlanLabel ?: "Plan",
                             onClick = viewModel::onOpenPlanFilter,
                         )
                     }
-                    item(key = "filter_exercise") {
+                    item(key = "filter_exercise", contentType = "filter_chip") {
                         GymTrackerFilterChip(
                             selected = uiState.criteria.selectedExerciseKey != null,
                             label = uiState.selectedExerciseLabel ?: "Exercise",
                             onClick = viewModel::onOpenExerciseFilter,
                         )
                     }
-                    item(key = "sort_chip") {
+                    item(key = "sort_chip", contentType = "filter_chip") {
                         val sortLabel = when (uiState.criteria.sortOrder) {
                             HistorySortOrder.NEWEST_FIRST -> tr("Terbaru", "Newest First")
                             HistorySortOrder.OLDEST_FIRST -> tr("Terlama", "Oldest First")
@@ -240,7 +255,7 @@ fun HistoryScreen(
                         )
                     }
                     if (uiState.criteria.hasActiveFilters) {
-                        item(key = "clear_filters") {
+                        item(key = "clear_filters", contentType = "clear_action") {
                             TextButton(onClick = viewModel::onClearAllFilters) {
                                 Text(tr("Reset", "Clear"))
                             }
@@ -315,6 +330,7 @@ fun HistoryScreen(
                             items(
                                 items = uiState.sessions,
                                 key = { it.sessionId },
+                                contentType = { uiState.viewMode },
                             ) { item ->
                                 if (uiState.viewMode == ListViewMode.CARD) {
                                     HistorySessionCard(
@@ -339,14 +355,20 @@ fun HistoryScreen(
 
             // 5-second Undo Banner matching Figma Screen 1 (`Workout deleted | Undo (5s)`)
             val undo = uiState.pendingUndo
-            if (undo != null) {
-                UndoDeleteBanner(
-                    undo = undo,
-                    onUndo = viewModel::onUndoDelete,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                )
+            AnimatedVisibility(
+                visible = undo != null,
+                enter = slideInVertically { it } + fadeIn(),
+                exit = slideOutVertically { it } + fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                if (undo != null) {
+                    UndoDeleteBanner(
+                        undo = undo,
+                        onUndo = viewModel::onUndoDelete,
+                    )
+                }
             }
         }
     }
@@ -733,7 +755,7 @@ private fun SingleOptionFilterDialog(
     onSelect: (String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     val filteredOptions = remember(options, query) {
         val q = query.trim().lowercase()
         if (q.isEmpty()) options else options.filter { it.label.lowercase().contains(q) }
@@ -767,7 +789,7 @@ private fun SingleOptionFilterDialog(
                         .fillMaxWidth()
                         .heightIn(max = 320.dp),
                 ) {
-                    item(key = "all_option") {
+                    item(key = "all_option", contentType = "filter_option") {
                         FilterOptionRow(
                             label = allLabel,
                             selected = selectedKey == null,
@@ -776,7 +798,7 @@ private fun SingleOptionFilterDialog(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     }
                     if (filteredOptions.isEmpty()) {
-                        item(key = "empty_options") {
+                        item(key = "empty_options", contentType = "empty_options") {
                             Text(
                                 text = tr("Tidak ada item yang cocok di histori.", "No matching items in history."),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -785,7 +807,11 @@ private fun SingleOptionFilterDialog(
                             )
                         }
                     } else {
-                        items(filteredOptions, key = { it.key }) { option ->
+                        items(
+                            items = filteredOptions,
+                            key = { it.key },
+                            contentType = { "filter_option" },
+                        ) { option ->
                             FilterOptionRow(
                                 label = option.label,
                                 selected = option.key == selectedKey,

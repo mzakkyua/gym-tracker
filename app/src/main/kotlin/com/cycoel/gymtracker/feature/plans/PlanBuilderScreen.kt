@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -59,6 +61,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -90,6 +93,7 @@ fun PlanBuilderScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val appLanguage = LocalAppLanguage.current
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     LaunchedEffect(uiState.savedSuccessfully) {
         if (uiState.savedSuccessfully) {
@@ -104,10 +108,12 @@ fun PlanBuilderScreen(
     }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
+                scrollBehavior = scrollBehavior,
                 title = {
                     Text(
                         text = if (uiState.isEditMode) {
@@ -137,6 +143,7 @@ fun PlanBuilderScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
                 ),
             )
         },
@@ -214,11 +221,17 @@ fun PlanBuilderScreen(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        .consumeWindowInsets(innerPadding)
+                        .imePadding(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = innerPadding.calculateTopPadding() + 8.dp,
+                        bottom = innerPadding.calculateBottomPadding() + 16.dp,
+                    ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    item(key = "plan_name_field") {
+                    item(key = "plan_name_field", contentType = "plan_name_field") {
                         OutlinedTextField(
                             value = uiState.planName,
                             onValueChange = viewModel::onPlanNameChange,
@@ -241,7 +254,7 @@ fun PlanBuilderScreen(
                         )
                     }
 
-                    item(key = "exercises_header") {
+                    item(key = "exercises_header", contentType = "exercises_header") {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -272,6 +285,7 @@ fun PlanBuilderScreen(
                     itemsIndexed(
                         items = uiState.selectedExercises,
                         key = { _, item -> item.exerciseId },
+                        contentType = { _, _ -> "plan_exercise_row" },
                     ) { index, item ->
                         val isDragging = reorderState.draggingIndex == index
                         PlanExerciseRow(
@@ -286,7 +300,7 @@ fun PlanBuilderScreen(
                         )
                     }
 
-                    item(key = "add_exercise_footer") {
+                    item(key = "add_exercise_footer", contentType = "add_exercise_footer") {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -610,7 +624,11 @@ private fun ExercisePickerSheetContent(
                 contentPadding = PaddingValues(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                items(uiState.availableActiveExercises, key = { it.exercise.id }) { item ->
+                items(
+                    items = uiState.availableActiveExercises,
+                    key = { it.exercise.id },
+                    contentType = { "picker_exercise_row" },
+                ) { item ->
                     val isSelected = item.exercise.id in selectedIds
                     Card(
                         modifier = Modifier

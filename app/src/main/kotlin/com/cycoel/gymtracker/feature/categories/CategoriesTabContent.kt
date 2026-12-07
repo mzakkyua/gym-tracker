@@ -136,7 +136,11 @@ fun CategoriesTabContent(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    itemsIndexed(uiState.items, key = { _, item -> item.category.id }) { index, item ->
+                    itemsIndexed(
+                        items = uiState.items,
+                        key = { _, item -> item.category.id },
+                        contentType = { _, _ -> "category_row" },
+                    ) { index, item ->
                         val isDragging = reorderState.draggingIndex == index
                         Card(
                             modifier = Modifier

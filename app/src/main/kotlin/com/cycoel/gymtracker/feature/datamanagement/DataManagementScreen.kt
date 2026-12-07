@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -62,10 +65,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -174,12 +179,16 @@ fun DataManagementScreen(
         viewModel.onConsumeMessages()
     }
 
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
+                scrollBehavior = scrollBehavior,
                 title = {
                     Text(
                         text = "Data Management",
@@ -197,24 +206,30 @@ fun DataManagementScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
                 ),
             )
         },
     ) { innerPadding ->
+        val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .consumeWindowInsets(innerPadding)
+                .imePadding(),
         ) {
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = innerPadding.calculateTopPadding() + 12.dp,
+                    bottom = innerPadding.calculateBottomPadding() + navBarBottom + 20.dp,
+                ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // 1. Automatic Backup Card (Figma Screen 4)
-                item(key = "auto_backup_card") {
+                item(key = "auto_backup_card", contentType = "auto_backup_card") {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.medium, // 16dp
@@ -330,7 +345,7 @@ fun DataManagementScreen(
                 }
 
                 // 2. Manual Backup, Restore, Export, Reset Actions Card (Figma Screen 4)
-                item(key = "actions_card") {
+                item(key = "actions_card", contentType = "actions_card") {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.medium,
@@ -386,7 +401,7 @@ fun DataManagementScreen(
                 }
 
                 if (uiState.retainedSafetyBackupCount > 0) {
-                    item(key = "safety_backup_notice") {
+                    item(key = "safety_backup_notice", contentType = "safety_backup_notice") {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = MaterialTheme.shapes.medium,
@@ -406,7 +421,7 @@ fun DataManagementScreen(
                 }
 
                 // 3. Footer Scope Explanation (Figma Screen 4)
-                item(key = "footer_disclaimer") {
+                item(key = "footer_disclaimer", contentType = "footer_disclaimer") {
                     Text(
                         text = tr(
                             "Draft dan Settings tidak ikut backup. Backup otomatis dibuat setelah workout disimpan dan saat app pertama dibuka tiap hari.",
@@ -734,7 +749,7 @@ private fun ExportConfigDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var showDatePicker by remember { mutableStateOf(false) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val appLocale = LocalAppLocale.current
     val dateFmt = remember(appLocale) { DateTimeFormatter.ofPattern("d MMM yyyy", appLocale) }
 

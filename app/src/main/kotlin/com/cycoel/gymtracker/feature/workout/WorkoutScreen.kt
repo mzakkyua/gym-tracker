@@ -2,6 +2,7 @@ package com.cycoel.gymtracker.feature.workout
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -32,6 +33,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -81,6 +85,8 @@ fun WorkoutScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val appLanguage = LocalAppLanguage.current
+    val haptic = LocalHapticFeedback.current
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     LaunchedEffect(plansState.userMessage, plansState.errorMessage, appLanguage) {
         val message = plansState.errorMessage ?: plansState.userMessage ?: return@LaunchedEffect
@@ -101,11 +107,13 @@ fun WorkoutScreen(
     }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
+                scrollBehavior = scrollBehavior,
                 title = {
                     Text(
                         text = "Workout",
@@ -140,6 +148,7 @@ fun WorkoutScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
                 ),
             )
         },
@@ -193,7 +202,8 @@ fun WorkoutScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding),
         ) {
             PrimaryTabRow(
                 selectedTabIndex = selectedTabIndex,
@@ -209,7 +219,12 @@ fun WorkoutScreen(
                     val isSelected = selectedTabIndex == index
                     Tab(
                         selected = isSelected,
-                        onClick = { selectedTabIndex = index },
+                        onClick = {
+                            if (selectedTabIndex != index) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                selectedTabIndex = index
+                            }
+                        },
                         selectedContentColor = MaterialTheme.colorScheme.primary,
                         unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         text = {

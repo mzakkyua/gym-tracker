@@ -1,5 +1,10 @@
 package com.cycoel.gymtracker.app.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -56,10 +61,43 @@ fun GymTrackerNavGraph(
     onResumeWorkout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val topLevelRoutes = TopLevelDestination.entries.map { it.route }.toSet()
     NavHost(
         navController = navController,
         startDestination = TopLevelDestination.DASHBOARD.route,
         modifier = modifier,
+        enterTransition = {
+            if (targetState.destination.route in topLevelRoutes) {
+                fadeIn(animationSpec = tween(160))
+            } else {
+                fadeIn(animationSpec = tween(220)) +
+                    slideInHorizontally(animationSpec = tween(220)) { (it * 0.06f).toInt() }
+            }
+        },
+        exitTransition = {
+            if (targetState.destination.route in topLevelRoutes) {
+                fadeOut(animationSpec = tween(140))
+            } else {
+                fadeOut(animationSpec = tween(180)) +
+                    slideOutHorizontally(animationSpec = tween(180)) { -(it * 0.04f).toInt() }
+            }
+        },
+        popEnterTransition = {
+            if (initialState.destination.route in topLevelRoutes && targetState.destination.route in topLevelRoutes) {
+                fadeIn(animationSpec = tween(160))
+            } else {
+                fadeIn(animationSpec = tween(200)) +
+                    slideInHorizontally(animationSpec = tween(200)) { -(it * 0.04f).toInt() }
+            }
+        },
+        popExitTransition = {
+            if (initialState.destination.route in topLevelRoutes && targetState.destination.route in topLevelRoutes) {
+                fadeOut(animationSpec = tween(140))
+            } else {
+                fadeOut(animationSpec = tween(180)) +
+                    slideOutHorizontally(animationSpec = tween(180)) { (it * 0.06f).toInt() }
+            }
+        },
     ) {
         composable(route = TopLevelDestination.DASHBOARD.route) {
             DashboardScreen(

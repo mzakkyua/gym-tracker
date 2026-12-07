@@ -102,7 +102,7 @@ fun PlansTabContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (activeDraftPlanName != null) {
-                    item(key = "active_draft_resume_banner") {
+                    item(key = "active_draft_resume_banner", contentType = "resume_banner") {
                         val extendedColors = LocalGymTrackerColors.current
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -148,7 +148,7 @@ fun PlansTabContent(
                     }
                 }
 
-                items(uiState.activePlans, key = { it.id }) { plan ->
+                items(uiState.activePlans, key = { it.id }, contentType = { "active_plan" }) { plan ->
                     WorkoutPlanCard(
                         plan = plan,
                         onStart = { onStartPlan(plan.id) },
@@ -160,7 +160,7 @@ fun PlansTabContent(
                 }
 
                 if (uiState.archivedPlans.isNotEmpty()) {
-                    item(key = "archived_header") {
+                    item(key = "archived_header", contentType = "archived_header") {
                         Text(
                             text = tr("Plan Arsip (${uiState.archivedPlans.size})", "Archived Plans (${uiState.archivedPlans.size})"),
                             style = MaterialTheme.typography.labelLarge,
@@ -169,7 +169,7 @@ fun PlansTabContent(
                             modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
                         )
                     }
-                    items(uiState.archivedPlans, key = { it.id }) { plan ->
+                    items(uiState.archivedPlans, key = { it.id }, contentType = { "archived_plan" }) { plan ->
                         WorkoutPlanCard(
                             plan = plan,
                             onStart = { onStartPlan(plan.id) },

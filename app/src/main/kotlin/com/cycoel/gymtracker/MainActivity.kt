@@ -1,5 +1,6 @@
 package com.cycoel.gymtracker
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -27,6 +28,9 @@ class MainActivity : ComponentActivity() {
 
         // Edge-to-edge display (status bar & nav bar transparent).
         enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
 
         setContent {
             val appPrefsViewModel: AppPreferencesViewModel = hiltViewModel()

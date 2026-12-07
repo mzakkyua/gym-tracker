@@ -1,8 +1,10 @@
 package com.cycoel.gymtracker.core.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,9 +47,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -211,16 +216,24 @@ fun EmptyStateCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 22.dp),
+                .padding(horizontal = 24.dp, vertical = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(40.dp),
-            )
-            Spacer(modifier = Modifier.height(12.dp))
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(30.dp),
+                )
+            }
+            Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
@@ -581,12 +594,16 @@ fun rememberVerticalDragReorderState(
 ): VerticalDragReorderState {
     val latestCount by rememberUpdatedState(itemCount)
     val latestOnMove by rememberUpdatedState(onMove)
-    return remember(lazyListState, headerItemCount) {
+    val haptic = LocalHapticFeedback.current
+    return remember(lazyListState, headerItemCount, haptic) {
         VerticalDragReorderState(
             lazyListState = lazyListState,
             headerItemCount = headerItemCount,
             getItemCount = { latestCount },
-            onMove = { from, to -> latestOnMove(from, to) },
+            onMove = { from, to ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                latestOnMove(from, to)
+            },
         )
     }
 }
@@ -603,6 +620,7 @@ fun DragReorderControls(
     val latestIndex by rememberUpdatedState(index)
     val latestTotal by rememberUpdatedState(totalCount)
     val latestOnMove by rememberUpdatedState(onMove)
+    val haptic = LocalHapticFeedback.current
 
     val dragDesc = tr("Geser untuk mengurutkan $itemLabel", "Drag to reorder $itemLabel")
     val moveUpDesc = tr("Pindahkan $itemLabel ke atas", "Move $itemLabel up")
@@ -630,9 +648,12 @@ fun DragReorderControls(
                     customActions = actions
                 }
             }
-            .pointerInput(reorderState) {
+            .pointerInput(reorderState, haptic) {
                 detectDragGestures(
-                    onDragStart = { reorderState.onDragStart(latestIndex) },
+                    onDragStart = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        reorderState.onDragStart(latestIndex)
+                    },
                     onDragEnd = { reorderState.onDragEnd() },
                     onDragCancel = { reorderState.onDragEnd() },
                     onDrag = { change, dragAmount ->

@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,6 +55,7 @@ import com.cycoel.gymtracker.core.ui.components.CompactChip
 import com.cycoel.gymtracker.core.ui.components.ConfirmDeleteDialog
 import com.cycoel.gymtracker.core.ui.components.EmptyStateCard
 import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
+import com.cycoel.gymtracker.core.ui.theme.tabularNumerals
 import com.cycoel.gymtracker.domain.model.SessionExerciseStatus
 
 /**
@@ -74,11 +78,15 @@ fun WorkoutDetailScreen(
         }
     }
 
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
+                scrollBehavior = scrollBehavior,
                 title = {
                     Text(
                         text = uiState.planName.ifBlank { tr("Detail Latihan", "Workout Detail") },
@@ -114,6 +122,7 @@ fun WorkoutDetailScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
                 ),
             )
         },
@@ -149,16 +158,21 @@ fun WorkoutDetailScreen(
             }
 
             else -> {
+                val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding)
-                        .navigationBarsPadding(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                        .consumeWindowInsets(innerPadding),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = innerPadding.calculateTopPadding() + 8.dp,
+                        bottom = innerPadding.calculateBottomPadding() + navBarBottom + 24.dp,
+                    ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     // Date, time range & Active Duration card
-                    item(key = "date_time_card") {
+                    item(key = "date_time_card", contentType = "date_time_card") {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = MaterialTheme.shapes.medium,
@@ -186,7 +200,7 @@ fun WorkoutDetailScreen(
                     }
 
                     // 3-up overview metrics (Sets | Reps | Volume) matching Figma Screen 2
-                    item(key = "metrics_row") {
+                    item(key = "metrics_row", contentType = "metrics_row") {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -211,7 +225,7 @@ fun WorkoutDetailScreen(
 
                     // Workout Note (if present)
                     if (uiState.note.isNotBlank()) {
-                        item(key = "note_card") {
+                        item(key = "note_card", contentType = "note_card") {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = MaterialTheme.shapes.medium,
@@ -240,7 +254,11 @@ fun WorkoutDetailScreen(
                     }
 
                     // Exercise breakdown cards
-                    items(uiState.exercises, key = { it.id }) { exercise ->
+                    items(
+                        items = uiState.exercises,
+                        key = { it.id },
+                        contentType = { "detail_exercise_card" },
+                    ) { exercise ->
                         DetailExerciseCard(exercise = exercise)
                     }
                 }
@@ -289,7 +307,7 @@ private fun DetailMetricCard(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.tabularNumerals(),
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

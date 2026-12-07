@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,17 +46,19 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.cycoel.gymtracker.core.ui.theme.tabularNumerals
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cycoel.gymtracker.core.i18n.LocalAppLanguage
@@ -85,12 +88,15 @@ fun CalendarScreen(
     viewModel: CalendarViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
+                scrollBehavior = scrollBehavior,
                 title = {
                     Text(
                         text = tr("Kalender", "Calendar"),
@@ -115,6 +121,7 @@ fun CalendarScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
                 ),
             )
         },
@@ -122,7 +129,8 @@ fun CalendarScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding),
         ) {
             if (uiState.isLoading) {
                 Box(
@@ -329,7 +337,7 @@ private fun CalendarDayTile(
         ) {
             Text(
                 text = cell.date.dayOfMonth.toString(),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.tabularNumerals(),
                 fontWeight = if (cell.isSelected || cell.isToday || cell.sessionCount > 0) {
                     FontWeight.SemiBold
                 } else {
@@ -485,8 +493,8 @@ private fun MonthYearPickerDialog(
     onSelect: (YearMonth) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var selectedYear by remember(current) { mutableIntStateOf(current.year) }
-    var selectedMonth by remember(current) { mutableIntStateOf(current.monthValue) }
+    var selectedYear by rememberSaveable(current.year, current.monthValue) { mutableIntStateOf(current.year) }
+    var selectedMonth by rememberSaveable(current.year, current.monthValue) { mutableIntStateOf(current.monthValue) }
     val appLocale = LocalAppLocale.current
 
     AlertDialog(
@@ -516,7 +524,7 @@ private fun MonthYearPickerDialog(
                     }
                     Text(
                         text = selectedYear.toString(),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleLarge.tabularNumerals(),
                         fontWeight = FontWeight.Bold,
                     )
                     IconButton(onClick = { selectedYear++ }) {

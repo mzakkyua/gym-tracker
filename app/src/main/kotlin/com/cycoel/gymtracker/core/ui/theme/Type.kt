@@ -95,3 +95,6 @@ val GymTrackerTypography = Typography(
         letterSpacing = 0.5.sp,
     ),
 )
+
+/** Applies proportional-free tabular figures (`tnum`) so timers and live metrics stay aligned. */
+fun TextStyle.tabularNumerals(): TextStyle = copy(fontFeatureSettings = "tnum")

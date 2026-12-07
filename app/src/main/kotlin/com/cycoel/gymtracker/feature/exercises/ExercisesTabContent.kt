@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -90,7 +91,11 @@ fun ExercisesTabContent(
     onConfirmDeleteExercise: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .imePadding(),
+    ) {
         // Search input — white/surface pill matching Figma Screen 5
         OutlinedTextField(
             value = uiState.filter.query,
@@ -205,7 +210,7 @@ fun ExercisesTabContent(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    items(uiState.items, key = { it.exercise.id }) { item ->
+                    items(uiState.items, key = { it.exercise.id }, contentType = { "exercise_list" }) { item ->
                         ExerciseItemCard(
                             item = item,
                             compact = false,
@@ -225,7 +230,7 @@ fun ExercisesTabContent(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    items(uiState.items, key = { it.exercise.id }) { item ->
+                    items(uiState.items, key = { it.exercise.id }, contentType = { "exercise_grid" }) { item ->
                         ExerciseItemCard(
                             item = item,
                             compact = true,

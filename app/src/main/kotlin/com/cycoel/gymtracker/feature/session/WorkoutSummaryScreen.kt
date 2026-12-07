@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -50,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,6 +63,7 @@ import com.cycoel.gymtracker.core.i18n.LocalAppLocale
 import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.components.CompactChip
 import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
+import com.cycoel.gymtracker.core.ui.theme.tabularNumerals
 import com.cycoel.gymtracker.domain.model.PersonalRecordType
 import com.cycoel.gymtracker.domain.model.SessionExerciseStatus
 import com.cycoel.gymtracker.domain.model.WeightUnit
@@ -105,12 +108,16 @@ fun WorkoutSummaryScreen(
         viewModel.onConsumeError()
     }
 
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
+                scrollBehavior = scrollBehavior,
                 title = {
                     Text(
                         text = tr("Ringkasan Latihan", "Workout Summary"),
@@ -134,6 +141,7 @@ fun WorkoutSummaryScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
                 ),
             )
         },
@@ -253,12 +261,17 @@ fun WorkoutSummaryScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                        .consumeWindowInsets(innerPadding),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = innerPadding.calculateTopPadding() + 8.dp,
+                        bottom = innerPadding.calculateBottomPadding() + 24.dp,
+                    ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (uiState.isSaved) {
-                        item(key = "saved_confirmation_banner") {
+                        item(key = "saved_confirmation_banner", contentType = "saved_banner") {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = MaterialTheme.shapes.medium,
@@ -289,7 +302,7 @@ fun WorkoutSummaryScreen(
                         }
                     }
 
-                    item(key = "plan_header_card") {
+                    item(key = "plan_header_card", contentType = "plan_header_card") {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = MaterialTheme.shapes.medium,
@@ -321,7 +334,7 @@ fun WorkoutSummaryScreen(
                         }
                     }
 
-                    item(key = "overview_stats_grid") {
+                    item(key = "overview_stats_grid", contentType = "overview_stats_grid") {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -367,7 +380,7 @@ fun WorkoutSummaryScreen(
                     }
 
                     if (uiState.newRecords.isNotEmpty()) {
-                        item(key = "pr_card") {
+                        item(key = "pr_card", contentType = "pr_card") {
                             NewPersonalRecordsCard(
                                 records = uiState.newRecords,
                                 unit = uiState.weightUnit,
@@ -376,7 +389,7 @@ fun WorkoutSummaryScreen(
                     }
 
                     if (uiState.note.isNotBlank()) {
-                        item(key = "note_preview") {
+                        item(key = "note_preview", contentType = "note_preview") {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = MaterialTheme.shapes.medium,
@@ -404,7 +417,11 @@ fun WorkoutSummaryScreen(
                         }
                     }
 
-                    items(uiState.exerciseDetails, key = { it.id }) { detail ->
+                    items(
+                        items = uiState.exerciseDetails,
+                        key = { it.id },
+                        contentType = { "summary_exercise_card" },
+                    ) { detail ->
                         ExpandableSummaryExerciseCard(
                             detail = detail,
                             onToggle = { viewModel.onToggleExerciseExpanded(detail.id) },
@@ -588,7 +605,7 @@ private fun SummaryStatCard(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.tabularNumerals(),
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

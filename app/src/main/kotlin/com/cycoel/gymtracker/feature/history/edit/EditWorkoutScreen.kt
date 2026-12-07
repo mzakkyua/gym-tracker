@@ -12,13 +12,17 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,8 +65,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
@@ -111,9 +117,10 @@ fun EditWorkoutScreen(
     val appLanguage = LocalAppLanguage.current
     val appLocale = LocalAppLocale.current
 
-    var showDatePicker by remember { mutableStateOf(false) }
-    var showStartTimePicker by remember { mutableStateOf(false) }
-    var showEndTimePicker by remember { mutableStateOf(false) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    var showStartTimePicker by rememberSaveable { mutableStateOf(false) }
+    var showEndTimePicker by rememberSaveable { mutableStateOf(false) }
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     BackHandler(enabled = !uiState.isSaving) {
         viewModel.onRequestClose()
@@ -136,11 +143,13 @@ fun EditWorkoutScreen(
     }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
+                scrollBehavior = scrollBehavior,
                 title = {
                     Text(
                         text = tr("Edit Latihan", "Edit Workout"),
@@ -182,6 +191,7 @@ fun EditWorkoutScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
                 ),
             )
         },
@@ -228,13 +238,18 @@ fun EditWorkoutScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding)
-                        .navigationBarsPadding(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+                        .consumeWindowInsets(innerPadding)
+                        .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = innerPadding.calculateTopPadding() + 8.dp,
+                        bottom = innerPadding.calculateBottomPadding() + 28.dp,
+                    ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     // Date, Start Time, End Time picker boxes matching Figma Screen 3
-                    item(key = "date_time_section") {
+                    item(key = "date_time_section", contentType = "date_time_section") {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -298,7 +313,7 @@ fun EditWorkoutScreen(
                     }
 
                     // Workout Note (0/1000)
-                    item(key = "note_section") {
+                    item(key = "note_section", contentType = "note_section") {
                         OutlinedTextField(
                             value = uiState.note,
                             onValueChange = viewModel::onNoteChange,
@@ -325,7 +340,11 @@ fun EditWorkoutScreen(
                     }
 
                     // Locked Exercise Cards
-                    items(uiState.exercises, key = { it.sessionExerciseId }) { exercise ->
+                    items(
+                        items = uiState.exercises,
+                        key = { it.sessionExerciseId },
+                        contentType = { "editable_exercise_card" },
+                    ) { exercise ->
                         EditableExerciseCard(
                             exercise = exercise,
                             weightUnit = uiState.weightUnit,
@@ -349,7 +368,7 @@ fun EditWorkoutScreen(
                     }
 
                     // Locked structure disclaimer matching Figma Screen 3 footer
-                    item(key = "locked_structure_footer") {
+                    item(key = "locked_structure_footer", contentType = "locked_structure_footer") {
                         Text(
                             text = tr(
                                 "Exercise tidak dapat ditambah, dihapus, atau diganti. Set baru yang kosong atau belum lengkap akan diabaikan setelah konfirmasi. Durasi Aktif tersimpan terpisah dan tidak berubah oleh edit tanggal/waktu.",

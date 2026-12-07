@@ -12,6 +12,11 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,13 +30,18 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -82,12 +92,24 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -103,6 +125,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cycoel.gymtracker.core.ui.components.ExerciseTypeChip
 import com.cycoel.gymtracker.core.ui.components.GymTrackerFilterChip
 import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
+import com.cycoel.gymtracker.core.ui.theme.tabularNumerals
 import com.cycoel.gymtracker.domain.model.BodyweightMode
 import com.cycoel.gymtracker.domain.model.ExerciseType
 import com.cycoel.gymtracker.domain.model.RestTimerStatus
@@ -179,13 +202,17 @@ fun ActiveWorkoutScreen(
         viewModel.onRequestPauseToLeave()
     }
 
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             if (uiState.hasDraft) {
                 TopAppBar(
+                    scrollBehavior = scrollBehavior,
                     title = {
                         Text(
                             text = uiState.planName,
@@ -215,7 +242,7 @@ fun ActiveWorkoutScreen(
                                     )
                                     Text(
                                         text = SetInputValidator.formatElapsedDuration(uiState.activeDurationSeconds),
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = MaterialTheme.typography.labelLarge.tabularNumerals(),
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.primary,
                                     )
@@ -248,6 +275,7 @@ fun ActiveWorkoutScreen(
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
                     ),
                 )
             }
@@ -314,11 +342,20 @@ fun ActiveWorkoutScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                        .consumeWindowInsets(innerPadding),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = innerPadding.calculateTopPadding() + 8.dp,
+                        bottom = innerPadding.calculateBottomPadding() + 24.dp,
+                    ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(uiState.exercises, key = { it.id }) { exercise ->
+                    items(
+                        items = uiState.exercises,
+                        key = { it.id },
+                        contentType = { "active_exercise_card" },
+                    ) { exercise ->
                         ActiveExerciseCard(
                             exercise = exercise,
                             weightUnit = uiState.weightUnit,
@@ -344,14 +381,14 @@ fun ActiveWorkoutScreen(
                         )
                     }
 
-                    item(key = "workout_note_card") {
+                    item(key = "workout_note_card", contentType = "workout_note_card") {
                         WorkoutNoteCard(
                             note = uiState.note,
                             onNoteChange = viewModel::onNoteChange,
                         )
                     }
 
-                    item(key = "discard_footer") {
+                    item(key = "discard_footer", contentType = "discard_footer") {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -696,9 +733,25 @@ private fun ActiveSetRow(
 ) {
     val extendedColors = LocalGymTrackerColors.current
     val appLanguage = LocalAppLanguage.current
+    val haptic = LocalHapticFeedback.current
     val setNumber = set.position + 1
+    val rowHighlightColor by animateColorAsState(
+        targetValue = if (set.isCompleted) {
+            extendedColors.successContainer.copy(alpha = 0.28f)
+        } else {
+            Color.Transparent
+        },
+        animationSpec = tween(200),
+        label = "set_row_bg",
+    )
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(rowHighlightColor)
+            .padding(vertical = 2.dp),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -706,9 +759,9 @@ private fun ActiveSetRow(
         ) {
             Text(
                 text = setNumber.toString(),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.tabularNumerals(),
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (set.isCompleted) extendedColors.success else MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.width(20.dp),
             )
@@ -801,22 +854,42 @@ private fun ActiveSetRow(
                 }
             }
 
-            // Complete Set circular toggle (matches Figma Screen 1: green border & soft green fill when completed)
-            val completeBg = if (set.isCompleted) {
-                extendedColors.successContainer
-            } else {
-                MaterialTheme.colorScheme.surface
-            }
-            val completeBorder = if (set.isCompleted) {
-                extendedColors.success
-            } else {
-                MaterialTheme.colorScheme.outline
-            }
-            val completeTint = if (set.isCompleted) {
-                extendedColors.success
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            }
+            // Complete Set circular toggle with animated color, spring scale, and haptic feedback
+            val completeBg by animateColorAsState(
+                targetValue = if (set.isCompleted) {
+                    extendedColors.successContainer
+                } else {
+                    MaterialTheme.colorScheme.surface
+                },
+                animationSpec = tween(180),
+                label = "complete_bg",
+            )
+            val completeBorder by animateColorAsState(
+                targetValue = if (set.isCompleted) {
+                    extendedColors.success
+                } else {
+                    MaterialTheme.colorScheme.outline
+                },
+                animationSpec = tween(180),
+                label = "complete_border",
+            )
+            val completeTint by animateColorAsState(
+                targetValue = if (set.isCompleted) {
+                    extendedColors.success
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                animationSpec = tween(180),
+                label = "complete_tint",
+            )
+            val checkScale by animateFloatAsState(
+                targetValue = if (set.isCompleted) 1.06f else 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+                label = "complete_scale",
+            )
             val completeDesc = if (set.isCompleted) {
                 tr("Set $setNumber selesai untuk $exerciseName", "Completed set $setNumber for $exerciseName")
             } else {
@@ -825,6 +898,10 @@ private fun ActiveSetRow(
             Box(
                 modifier = Modifier
                     .size(40.dp)
+                    .graphicsLayer {
+                        scaleX = checkScale
+                        scaleY = checkScale
+                    }
                     .clip(CircleShape)
                     .background(completeBg)
                     .border(
@@ -835,7 +912,10 @@ private fun ActiveSetRow(
                     .semantics {
                         contentDescription = completeDesc
                     }
-                    .clickable(onClick = onToggleComplete),
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onToggleComplete()
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -848,7 +928,7 @@ private fun ActiveSetRow(
 
             IconButton(
                 onClick = onDeleteSet,
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(40.dp),
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
@@ -1062,13 +1142,27 @@ private fun RestTimerPinnedBar(
     onSkip: () -> Unit,
     onReset: () -> Unit,
 ) {
+    val haptic = LocalHapticFeedback.current
     Surface(
         color = MaterialTheme.colorScheme.background,
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding(),
+            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
     ) {
         val isRunningOrPaused = timer.status == RestTimerStatus.RUNNING || timer.status == RestTimerStatus.PAUSED
+        val targetProgress = if (isRunningOrPaused && timer.configuredDurationSeconds > 0) {
+            (timer.remainingSeconds.toFloat() / timer.configuredDurationSeconds.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        val animatedProgress by animateFloatAsState(
+            targetValue = targetProgress,
+            animationSpec = tween(300),
+            label = "rest_bar_progress",
+        )
+        val primaryColor = MaterialTheme.colorScheme.primary
+        val trackColor = primaryColor.copy(alpha = 0.16f)
+
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1076,81 +1170,113 @@ private fun RestTimerPinnedBar(
                 .clickable(onClick = onOpenSheet),
             shape = MaterialTheme.shapes.medium, // 16dp
             color = MaterialTheme.colorScheme.primaryContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+            border = BorderStroke(1.dp, primaryColor),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Timer,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp),
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = when (timer.status) {
-                            RestTimerStatus.RUNNING -> "Rest Timer"
-                            RestTimerStatus.PAUSED -> tr("Rest Timer (Dijeda)", "Rest Timer (Paused)")
-                            RestTimerStatus.FINISHED -> tr("Istirahat Selesai", "Rest Finished")
-                            RestTimerStatus.IDLE -> "Rest Timer"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        text = SetInputValidator.formatDurationMmSs(
-                            if (isRunningOrPaused) timer.remainingSeconds else timer.configuredDurationSeconds,
-                        ),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (isRunningOrPaused) {
+                    Spacer(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .drawBehind {
+                                drawRect(color = trackColor)
+                                drawRect(
+                                    color = primaryColor,
+                                    size = Size(size.width * animatedProgress, size.height),
+                                )
+                            },
                     )
                 }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Timer,
+                        contentDescription = null,
+                        tint = primaryColor,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = when (timer.status) {
+                                RestTimerStatus.RUNNING -> "Rest Timer"
+                                RestTimerStatus.PAUSED -> tr("Rest Timer (Dijeda)", "Rest Timer (Paused)")
+                                RestTimerStatus.FINISHED -> tr("Istirahat Selesai", "Rest Finished")
+                                RestTimerStatus.IDLE -> "Rest Timer"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = primaryColor,
+                        )
+                        Text(
+                            text = SetInputValidator.formatDurationMmSs(
+                                if (isRunningOrPaused) timer.remainingSeconds else timer.configuredDurationSeconds,
+                            ),
+                            style = MaterialTheme.typography.titleLarge.tabularNumerals(),
+                            fontWeight = FontWeight.Bold,
+                            color = primaryColor,
+                        )
+                    }
 
-                if (isRunningOrPaused) {
-                    IconButton(
-                        onClick = if (timer.status == RestTimerStatus.RUNNING) onPause else onResume,
-                    ) {
-                        Icon(
-                            imageVector = if (timer.status == RestTimerStatus.RUNNING) {
-                                Icons.Default.Pause
-                            } else {
-                                Icons.Default.PlayArrow
+                    if (isRunningOrPaused) {
+                        IconButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                if (timer.status == RestTimerStatus.RUNNING) onPause() else onResume()
                             },
-                            contentDescription = if (timer.status == RestTimerStatus.RUNNING) {
-                                tr("Jeda Rest Timer", "Pause Rest Timer")
-                            } else {
-                                tr("Lanjutkan Rest Timer", "Resume Rest Timer")
+                        ) {
+                            Icon(
+                                imageVector = if (timer.status == RestTimerStatus.RUNNING) {
+                                    Icons.Default.Pause
+                                } else {
+                                    Icons.Default.PlayArrow
+                                },
+                                contentDescription = if (timer.status == RestTimerStatus.RUNNING) {
+                                    tr("Jeda Rest Timer", "Pause Rest Timer")
+                                } else {
+                                    tr("Lanjutkan Rest Timer", "Resume Rest Timer")
+                                },
+                                tint = primaryColor,
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSkip()
                             },
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    IconButton(onClick = onSkip) {
-                        Icon(
-                            imageVector = Icons.Default.SkipNext,
-                            contentDescription = tr("Lewati Rest Timer", "Skip Rest Timer"),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    IconButton(onClick = onReset) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = tr("Reset Rest Timer", "Reset Rest Timer"),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                } else {
-                    Button(
-                        onClick = onStart,
-                        shape = MaterialTheme.shapes.large,
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                    ) {
-                        Text(tr("Mulai", "Start"))
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SkipNext,
+                                contentDescription = tr("Lewati Rest Timer", "Skip Rest Timer"),
+                                tint = primaryColor,
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onReset()
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = tr("Reset Rest Timer", "Reset Rest Timer"),
+                                tint = primaryColor,
+                            )
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onStart()
+                            },
+                            shape = MaterialTheme.shapes.large,
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                        ) {
+                            Text(tr("Mulai", "Start"))
+                        }
                     }
                 }
             }
@@ -1194,14 +1320,59 @@ private fun RestTimerSheetContent(
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
         )
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = SetInputValidator.formatDurationMmSs(displaySeconds),
-            style = MaterialTheme.typography.displayLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+        Spacer(modifier = Modifier.height(14.dp))
+        val ringProgress by animateFloatAsState(
+            targetValue = if ((isRunning || isPaused) && timer.configuredDurationSeconds > 0) {
+                (timer.remainingSeconds.toFloat() / timer.configuredDurationSeconds.toFloat()).coerceIn(0f, 1f)
+            } else {
+                1f
+            },
+            animationSpec = tween(300),
+            label = "rest_sheet_ring",
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        val ringColor = MaterialTheme.colorScheme.primary
+        val ringTrackColor = MaterialTheme.colorScheme.primaryContainer
+        Box(
+            modifier = Modifier
+                .size(164.dp)
+                .drawWithCache {
+                    val strokeWidth = 8.dp.toPx()
+                    val inset = strokeWidth / 2f
+                    val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+                    val topLeft = Offset(inset, inset)
+                    val trackStroke = Stroke(width = strokeWidth)
+                    val progressStroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                    onDrawBehind {
+                        drawArc(
+                            color = ringTrackColor,
+                            startAngle = -90f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = trackStroke,
+                        )
+                        drawArc(
+                            color = ringColor,
+                            startAngle = -90f,
+                            sweepAngle = 360f * ringProgress,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = progressStroke,
+                        )
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = SetInputValidator.formatDurationMmSs(displaySeconds),
+                style = MaterialTheme.typography.displayLarge.tabularNumerals(),
+                fontWeight = FontWeight.Bold,
+                color = ringColor,
+            )
+        }
+        Spacer(modifier = Modifier.height(18.dp))
 
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1366,8 +1537,8 @@ private fun CustomRestDurationDialog(
     onConfirm: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var raw by remember { mutableStateOf(SetInputValidator.formatDurationMmSs(initialSeconds)) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var raw by rememberSaveable(initialSeconds) { mutableStateOf(SetInputValidator.formatDurationMmSs(initialSeconds)) }
+    var error by rememberSaveable(initialSeconds) { mutableStateOf<String?>(null) }
     val appLanguage = LocalAppLanguage.current
 
     AlertDialog(
@@ -1451,7 +1622,7 @@ private fun PausedWorkoutContent(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "paused_banner") {
+        item(key = "paused_banner", contentType = "paused_banner") {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.medium,
@@ -1506,7 +1677,11 @@ private fun PausedWorkoutContent(
             }
         }
 
-        items(uiState.exercises, key = { it.id }) { exercise ->
+        items(
+            items = uiState.exercises,
+            key = { it.id },
+            contentType = { "paused_exercise_card" },
+        ) { exercise ->
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.medium,

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,6 +61,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,6 +77,7 @@ import com.cycoel.gymtracker.core.ui.components.EmptyStateCard
 import com.cycoel.gymtracker.core.ui.components.GymTrackerFilterChip
 import com.cycoel.gymtracker.core.ui.components.SessionLineChartCard
 import com.cycoel.gymtracker.core.ui.theme.LocalGymTrackerColors
+import com.cycoel.gymtracker.core.ui.theme.tabularNumerals
 import com.cycoel.gymtracker.domain.analytics.AnalyticsDateFilter
 import com.cycoel.gymtracker.domain.analytics.AnalyticsDateRangePreset
 import com.cycoel.gymtracker.domain.analytics.ExerciseProgressMetric
@@ -96,13 +101,17 @@ fun AnalyticsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val appLanguage = LocalAppLanguage.current
+    val haptic = LocalHapticFeedback.current
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var showGlobalMenu by remember { mutableStateOf(false) }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
+                scrollBehavior = scrollBehavior,
                 title = {
                     Text(
                         text = "Analytics",
@@ -147,6 +156,7 @@ fun AnalyticsScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
                 ),
             )
         },
@@ -154,7 +164,8 @@ fun AnalyticsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding),
         ) {
             // 4-Tab Bar matching Figma Screens 5 & 6
             val selectedTabIndex = AnalyticsTab.entries.indexOf(uiState.selectedTab)
@@ -173,7 +184,12 @@ fun AnalyticsScreen(
                 AnalyticsTab.entries.forEach { tab ->
                     Tab(
                         selected = uiState.selectedTab == tab,
-                        onClick = { viewModel.onSelectTab(tab) },
+                        onClick = {
+                            if (uiState.selectedTab != tab) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.onSelectTab(tab)
+                            }
+                        },
                         text = {
                             Text(
                                 text = tab.displayLabel(appLanguage),
@@ -294,7 +310,11 @@ private fun DateRangeSelectorRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            items(AnalyticsDateRangePreset.entries, key = { it.name }) { preset ->
+            items(
+                items = AnalyticsDateRangePreset.entries,
+                key = { it.name },
+                contentType = { "date_preset_chip" },
+            ) { preset ->
                 GymTrackerFilterChip(
                     selected = activeFilter.preset == preset,
                     label = preset.shortLabel(appLanguage),
@@ -339,7 +359,7 @@ private fun OverallTabContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        item(key = "overall_date_row") {
+        item(key = "overall_date_row", contentType = "date_row") {
             DateRangeSelectorRow(
                 activeFilter = uiState.activeTabDateFilter,
                 hasLocalOverride = uiState.hasLocalDateOverride,
@@ -348,7 +368,7 @@ private fun OverallTabContent(
             )
         }
 
-        item(key = "overall_kpis") {
+        item(key = "overall_kpis", contentType = "overall_kpis") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -379,7 +399,7 @@ private fun OverallTabContent(
             }
         }
 
-        item(key = "overall_frequency_chart") {
+        item(key = "overall_frequency_chart", contentType = "bar_chart") {
             AnalyticsBarChartCard(
                 title = tr("Latihan per minggu", "Workouts per week"),
                 subtitle = uiState.activeTabDateFilter.rangeSubtitle(appLanguage),
@@ -406,7 +426,7 @@ private fun ExerciseProgressTabContent(
         modifier = Modifier.fillMaxSize(),
     ) {
         // Exercise dropdown selector matching Figma Screen 5
-        item(key = "exercise_dropdown") {
+        item(key = "exercise_dropdown", contentType = "exercise_dropdown") {
             ExerciseSelectorDropdown(
                 options = uiState.exerciseOptions,
                 selectedLabel = uiState.selectedExerciseName.ifBlank { tr("Pilih Exercise", "Select Exercise") },
@@ -415,12 +435,16 @@ private fun ExerciseProgressTabContent(
         }
 
         // Metric pills (Weight | Reps | Volume | Duration) matching Figma Screen 5
-        item(key = "metric_selector") {
+        item(key = "metric_selector", contentType = "metric_selector") {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                items(ExerciseProgressMetric.entries, key = { it.name }) { metric ->
+                items(
+                    items = ExerciseProgressMetric.entries,
+                    key = { it.name },
+                    contentType = { "metric_chip" },
+                ) { metric ->
                     GymTrackerFilterChip(
                         selected = uiState.selectedMetric == metric,
                         label = metric.displayLabel(appLanguage),
@@ -431,7 +455,7 @@ private fun ExerciseProgressTabContent(
         }
 
         // Date Range pills (7d | 30d | 3m | 6m | 1y | All | Custom)
-        item(key = "progress_date_row") {
+        item(key = "progress_date_row", contentType = "date_row") {
             DateRangeSelectorRow(
                 activeFilter = uiState.activeTabDateFilter,
                 hasLocalOverride = uiState.hasLocalDateOverride,
@@ -441,7 +465,7 @@ private fun ExerciseProgressTabContent(
         }
 
         // Interactive Canvas Line Chart (one point per session; tap point/callout -> Workout Detail)
-        item(key = "progress_line_chart") {
+        item(key = "progress_line_chart", contentType = "line_chart") {
             val metricLower = uiState.selectedMetric.displayLabel(appLanguage).lowercase()
             SessionLineChartCard(
                 title = uiState.progressChartTitle,
@@ -456,7 +480,7 @@ private fun ExerciseProgressTabContent(
         }
 
         // Comparison Cards matching Figma Screen 5 (Previous Session | Best in active range)
-        item(key = "comparison_cards") {
+        item(key = "comparison_cards", contentType = "comparison_cards") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -491,7 +515,7 @@ private fun VolumeTabContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        item(key = "volume_date_row") {
+        item(key = "volume_date_row", contentType = "date_row") {
             DateRangeSelectorRow(
                 activeFilter = uiState.activeTabDateFilter,
                 hasLocalOverride = uiState.hasLocalDateOverride,
@@ -500,7 +524,7 @@ private fun VolumeTabContent(
             )
         }
 
-        item(key = "volume_kpis") {
+        item(key = "volume_kpis", contentType = "volume_kpis") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -522,7 +546,7 @@ private fun VolumeTabContent(
             }
         }
 
-        item(key = "volume_trend_chart") {
+        item(key = "volume_trend_chart", contentType = "bar_chart") {
             SessionLineChartCard(
                 title = tr("Volume per sesi", "Volume per session"),
                 rangeLabel = uiState.activeTabDateFilter.rangeSubtitle(appLanguage),
@@ -533,7 +557,7 @@ private fun VolumeTabContent(
         }
 
         if (uiState.volumeExerciseBreakdown.isNotEmpty()) {
-            item(key = "volume_breakdown_card") {
+            item(key = "volume_breakdown_card", contentType = "volume_breakdown") {
                 val extendedColors = LocalGymTrackerColors.current
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -615,7 +639,7 @@ private fun PersonalRecordsTabContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        item(key = "pr_caption") {
+        item(key = "pr_caption", contentType = "pr_caption") {
             Text(
                 text = tr(
                     "PR dihitung saat latihan disimpan dan dihitung ulang setelah History diedit atau dihapus.",
@@ -627,7 +651,7 @@ private fun PersonalRecordsTabContent(
         }
 
         if (uiState.prGroups.isEmpty()) {
-            item(key = "pr_empty") {
+            item(key = "pr_empty", contentType = "pr_empty") {
                 EmptyStateCard(
                     icon = Icons.Default.EmojiEvents,
                     title = tr("Belum ada Personal Records", "No Personal Records yet"),
@@ -638,7 +662,11 @@ private fun PersonalRecordsTabContent(
                 )
             }
         } else {
-            items(uiState.prGroups, key = { it.exerciseId }) { group ->
+            items(
+                items = uiState.prGroups,
+                key = { it.exerciseId },
+                contentType = { "pr_group_card" },
+            ) { group ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
@@ -798,7 +826,11 @@ private fun PrDetailSheetContent(
                 .heightIn(max = 260.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(pr.progressionHistory, key = { "${it.sessionId}_${it.valueText}" }) { entry ->
+            items(
+                items = pr.progressionHistory,
+                key = { "${it.sessionId}_${it.valueText}" },
+                contentType = { "pr_history_row" },
+            ) { entry ->
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -941,7 +973,7 @@ private fun AnalyticsStatCard(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLarge.tabularNumerals(),
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

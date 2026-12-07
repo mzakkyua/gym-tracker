@@ -98,6 +98,7 @@ data class GymTrackerExtendedColors(
     val prGold: Color,
     val prContainer: Color,
     val surfaceAlt: Color,
+    val heroEnd: Color,
 )
 
 private val LightExtendedColors = GymTrackerExtendedColors(
@@ -106,6 +107,7 @@ private val LightExtendedColors = GymTrackerExtendedColors(
     prGold           = LightPrGold,
     prContainer      = LightPrContainer,
     surfaceAlt       = LightSurfaceAlt,
+    heroEnd          = LightHeroEnd,
 )
 
 private val DarkExtendedColors = GymTrackerExtendedColors(
@@ -114,6 +116,7 @@ private val DarkExtendedColors = GymTrackerExtendedColors(
     prGold           = DarkPrGold,
     prContainer      = DarkPrContainer,
     surfaceAlt       = DarkSurfaceAlt,
+    heroEnd          = DarkHeroEnd,
 )
 
 val LocalGymTrackerColors = staticCompositionLocalOf { LightExtendedColors }
@@ -151,13 +154,12 @@ fun GymTrackerTheme(
     val colorScheme = if (useDark) DarkColorScheme else LightColorScheme
     val extendedColors = if (useDark) DarkExtendedColors else LightExtendedColors
 
-    // Edge-to-edge: status bar / nav bar icon tint follows Compose theme.
+    // Edge-to-edge: sync status/nav bar icon tint with in-app Light/Dark override.
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val activity = view.context as? Activity ?: return@SideEffect
             val window = activity.window
-            WindowCompat.setDecorFitsSystemWindows(window, false)
             val windowInsetsController = WindowCompat.getInsetsController(window, view)
             windowInsetsController.isAppearanceLightStatusBars = !useDark
             windowInsetsController.isAppearanceLightNavigationBars = !useDark
