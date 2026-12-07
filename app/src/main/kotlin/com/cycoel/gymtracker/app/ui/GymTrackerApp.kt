@@ -252,12 +252,10 @@ private fun GymTrackerBottomBar(
             tonalElevation = 0.dp,
         ) {
             TopLevelDestination.entries.forEach { destination ->
-                val selected = if (highlightWorkoutTab) {
-                    destination == TopLevelDestination.WORKOUT
-                } else {
-                    currentDestination?.hierarchy?.any {
-                        it.route == destination.route
-                    } == true
+                val selected = when {
+                    highlightWorkoutTab -> destination == TopLevelDestination.WORKOUT
+                    currentDestination == null -> destination == TopLevelDestination.DASHBOARD
+                    else -> currentDestination.hierarchy.any { it.route == destination.route }
                 }
 
                 NavigationBarItem(
