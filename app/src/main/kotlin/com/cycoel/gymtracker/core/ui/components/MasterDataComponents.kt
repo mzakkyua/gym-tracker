@@ -18,12 +18,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -123,6 +128,114 @@ fun GymTrackerFilterChip(
             selectedBorderWidth = 1.dp,
         ),
     )
+}
+
+fun ExerciseType.icon(): ImageVector = when (this) {
+    ExerciseType.WEIGHTED -> Icons.Default.FitnessCenter
+    ExerciseType.BODYWEIGHT -> Icons.Default.AccessibilityNew
+    ExerciseType.DURATION -> Icons.Default.Timer
+}
+
+@Composable
+fun ExerciseTypeIconBadge(
+    type: ExerciseType,
+    modifier: Modifier = Modifier,
+    sizeDp: Int = 40,
+) {
+    val extendedColors = LocalGymTrackerColors.current
+    val (containerColor, tintColor) = when (type) {
+        ExerciseType.WEIGHTED -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.primary
+        ExerciseType.BODYWEIGHT -> extendedColors.successContainer to extendedColors.success
+        ExerciseType.DURATION -> extendedColors.prContainer to extendedColors.prGold
+    }
+    Box(
+        modifier = modifier
+            .size(sizeDp.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(containerColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = type.icon(),
+            contentDescription = null,
+            tint = tintColor,
+            modifier = Modifier.size((sizeDp * 0.5f).dp),
+        )
+    }
+}
+
+object ExerciseNameModifiers {
+    val QUICK_TAGS: List<String> = listOf(
+        "Upper",
+        "Middle",
+        "Lower",
+        "Incline",
+        "Decline",
+        "Flat",
+        "Dumbbell",
+        "Barbell",
+        "Cable",
+        "Machine",
+        "Unilateral",
+    )
+
+    private val MUTUALLY_EXCLUSIVE_GROUPS: List<Set<String>> = listOf(
+        setOf("Upper", "Middle", "Lower"),
+        setOf("Incline", "Decline", "Flat"),
+        setOf("Dumbbell", "Barbell", "Cable", "Machine"),
+    )
+
+    private val PAREN_SUFFIX_REGEX = Regex("""\s*\(([^()]+)\)\s*$""")
+
+    fun activeTagsIn(name: String): Set<String> {
+        val trimmed = name.trim()
+        val match = PAREN_SUFFIX_REGEX.find(trimmed) ?: return emptySet()
+        val parts = match.groupValues[1].split(",").map { it.trim() }
+        return QUICK_TAGS.filter { tag ->
+            parts.any { it.equals(tag, ignoreCase = true) }
+        }.toSet()
+    }
+
+    /**
+     * Toggles a quick variation modifier inside a trailing `(...)` group on the exercise name.
+     * Replaces conflicting tags from the same group (e.g. Upper <-> Middle) so users can create
+     * variations like `Pec Dec Fly (Middle)` / `Pec Dec Fly (Upper)` with one tap.
+     */
+    fun toggleTag(currentName: String, tag: String): String {
+        val trimmed = currentName.trim()
+        if (trimmed.isEmpty()) return "($tag)"
+
+        val match = PAREN_SUFFIX_REGEX.find(trimmed)
+        if (match == null) {
+            return "$trimmed ($tag)"
+        }
+
+        val base = trimmed.substring(0, match.range.first).trimEnd()
+        val existingParts = match.groupValues[1]
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toMutableList()
+
+        val alreadyIndex = existingParts.indexOfFirst { it.equals(tag, ignoreCase = true) }
+        if (alreadyIndex >= 0) {
+            existingParts.removeAt(alreadyIndex)
+        } else {
+            val group = MUTUALLY_EXCLUSIVE_GROUPS.firstOrNull { g ->
+                g.any { it.equals(tag, ignoreCase = true) }
+            }
+            if (group != null) {
+                existingParts.removeAll { part -> group.any { it.equals(part, ignoreCase = true) } }
+            }
+            existingParts.add(tag)
+        }
+
+        return when {
+            existingParts.isEmpty() -> base
+            base.isEmpty() -> "(${existingParts.joinToString(", ")})"
+            else -> "$base (${existingParts.joinToString(", ")})"
+        }
+    }
 }
 
 @Composable
@@ -387,6 +500,34 @@ fun ExerciseEditorDialog(
                     enabled = !state.isSaving,
                     modifier = Modifier.fillMaxWidth(),
                 )
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = tr("Variasi cepat (opsional)", "Quick modifiers (optional)"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val activeModifiers = remember(state.name) {
+                        ExerciseNameModifiers.activeTagsIn(state.name)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        ExerciseNameModifiers.QUICK_TAGS.forEach { tag ->
+                            GymTrackerFilterChip(
+                                selected = tag in activeModifiers,
+                                onClick = {
+                                    onNameChange(ExerciseNameModifiers.toggleTag(state.name, tag))
+                                },
+                                enabled = !state.isSaving,
+                                label = tag,
+                            )
+                        }
+                    }
+                }
 
                 Text(
                     text = tr("Tipe Exercise", "Exercise Type"),

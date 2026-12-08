@@ -52,6 +52,7 @@ class AnalyticsViewModel @Inject constructor(
         val tabOverrides: Map<AnalyticsTab, AnalyticsDateFilter> = emptyMap(),
         val selectedExerciseKey: String? = null,
         val selectedMetric: ExerciseProgressMetric = ExerciseProgressMetric.WEIGHT,
+        val userPickedMetricManually: Boolean = false,
         val showCustomDatePicker: Boolean = false,
         val customDateTargetGlobal: Boolean = false,
         val selectedPrId: String? = null,
@@ -75,6 +76,7 @@ class AnalyticsViewModel @Inject constructor(
         val lang = prefs.language
         val locale = AppLocaleManager.javaLocale(lang)
         val shortDateFmt = DateTimeFormatter.ofPattern("d MMM", locale)
+        val compactBarDateFmt = DateTimeFormatter.ofPattern("d\nMMM", locale)
         val fullDateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", locale)
         val unitLabel = SetInputValidator.unitLabel(unit)
         val intFmt = NumberFormat.getIntegerInstance(Locale.US)
@@ -87,7 +89,7 @@ class AnalyticsViewModel @Inject constructor(
         val overall = AnalyticsEngine.computeOverall(visibleSessions, overallFilter, today)
         val freqSummary = String.format(
             Locale.US,
-            AppLocaleManager.pick(lang, "%.1f / mgg · %.1f / bln", "%.1f / week · %.1f / month"),
+            AppLocaleManager.pick(lang, "%.1f sesi / minggu · %.1f / bulan", "%.1f / week · %.1f / month"),
             overall.frequencyPerWeek,
             overall.frequencyPerMonth,
         )
@@ -96,7 +98,7 @@ class AnalyticsViewModel @Inject constructor(
                 id = bucket.weekStart.toString(),
                 numericValue = bucket.sessionCount.toFloat(),
                 valueLabel = bucket.sessionCount.toString(),
-                axisLabel = bucket.weekStart.format(shortDateFmt),
+                axisLabel = bucket.weekStart.format(compactBarDateFmt),
                 clickable = false,
             )
         }
@@ -106,13 +108,18 @@ class AnalyticsViewModel @Inject constructor(
         val chosenOption = exerciseOptions.firstOrNull { it.key == controls.selectedExerciseKey }
             ?: exerciseOptions.firstOrNull()
         val progressFilter = controls.tabOverrides[AnalyticsTab.PROGRESS] ?: controls.globalDateFilter
+        val effectiveMetric = if (controls.userPickedMetricManually || chosenOption == null) {
+            controls.selectedMetric
+        } else {
+            recommendedMetricForExercise(visibleSessions, chosenOption.key)
+        }
 
         val progressData = if (chosenOption != null) {
             AnalyticsEngine.computeExerciseProgress(
                 allSessions = visibleSessions,
                 exerciseKey = chosenOption.key,
                 exerciseDisplayName = chosenOption.label,
-                metric = controls.selectedMetric,
+                metric = effectiveMetric,
                 filter = progressFilter,
                 today = today,
             )
@@ -123,23 +130,33 @@ class AnalyticsViewModel @Inject constructor(
         val progressPoints = progressData?.points.orEmpty().map { pt ->
             LineChartPoint(
                 id = pt.sessionId,
-                numericValue = canonicalToPlotFloat(pt.valueCanonical, controls.selectedMetric, unit),
-                valueLabel = formatMetricValue(pt.valueCanonical, controls.selectedMetric, unit),
+                numericValue = canonicalToPlotFloat(pt.valueCanonical, effectiveMetric, unit),
+                valueLabel = formatMetricValue(pt.valueCanonical, effectiveMetric, unit),
                 dateLabel = pt.date.format(shortDateFmt),
                 subtitle = pt.planName,
             )
         }
+        val progressYAxisMax = progressData?.points?.maxByOrNull { it.valueCanonical }?.let {
+            formatMetricValue(it.valueCanonical, effectiveMetric, unit)
+        }
+        val progressYAxisMin = progressData?.points?.minByOrNull { it.valueCanonical }?.let {
+            formatMetricValue(it.valueCanonical, effectiveMetric, unit)
+        }
+        val progressTrendSummary = progressData?.points?.takeIf { it.size >= 2 }?.let { pts ->
+            val delta = pts.last().valueCanonical - pts.first().valueCanonical
+            formatMetricTrend(delta, effectiveMetric, unit, lang)
+        }
 
-        val progressTitle = when (controls.selectedMetric) {
-            ExerciseProgressMetric.WEIGHT -> AppLocaleManager.pick(lang, "Berat Maks per sesi ($unitLabel)", "Max Weight per session ($unitLabel)")
-            ExerciseProgressMetric.REPS -> AppLocaleManager.pick(lang, "Reps Maks per sesi", "Max Reps per session")
-            ExerciseProgressMetric.VOLUME -> AppLocaleManager.pick(lang, "Volume per sesi ($unitLabel)", "Volume per session ($unitLabel)")
-            ExerciseProgressMetric.DURATION -> AppLocaleManager.pick(lang, "Durasi Maks per sesi", "Max Duration per session")
+        val progressTitle = when (effectiveMetric) {
+            ExerciseProgressMetric.WEIGHT -> AppLocaleManager.pick(lang, "Berat Maks per Sesi ($unitLabel)", "Max Weight per Session ($unitLabel)")
+            ExerciseProgressMetric.REPS -> AppLocaleManager.pick(lang, "Reps Maks per Sesi", "Max Reps per Session")
+            ExerciseProgressMetric.VOLUME -> AppLocaleManager.pick(lang, "Volume per Sesi ($unitLabel)", "Volume per Session ($unitLabel)")
+            ExerciseProgressMetric.DURATION -> AppLocaleManager.pick(lang, "Durasi Maks per Sesi", "Max Duration per Session")
         }
 
         val prevComparison = progressData?.previousSessionPoint?.let { pt ->
             ComparisonStatUi(
-                valueText = formatMetricValue(pt.valueCanonical, controls.selectedMetric, unit),
+                valueText = formatMetricValue(pt.valueCanonical, effectiveMetric, unit),
                 dateText = pt.date.format(shortDateFmt),
                 sessionId = pt.sessionId,
             )
@@ -147,7 +164,7 @@ class AnalyticsViewModel @Inject constructor(
 
         val bestComparison = progressData?.bestInRangePoint?.let { pt ->
             ComparisonStatUi(
-                valueText = formatMetricValue(pt.valueCanonical, controls.selectedMetric, unit),
+                valueText = formatMetricValue(pt.valueCanonical, effectiveMetric, unit),
                 dateText = pt.date.format(shortDateFmt),
                 sessionId = pt.sessionId,
             )
@@ -169,6 +186,16 @@ class AnalyticsViewModel @Inject constructor(
                 dateLabel = pt.date.format(shortDateFmt),
                 subtitle = pt.planName,
             )
+        }
+        val volumeYAxisMax = volumeData.sessionPoints.maxByOrNull { it.totalVolumeMgReps }?.let {
+            WorkoutCalculations.formatVolume(it.totalVolumeMgReps, unit)
+        }
+        val volumeYAxisMin = volumeData.sessionPoints.minByOrNull { it.totalVolumeMgReps }?.let {
+            WorkoutCalculations.formatVolume(it.totalVolumeMgReps, unit)
+        }
+        val volumeTrendSummary = volumeData.sessionPoints.takeIf { it.size >= 2 }?.let { pts ->
+            val delta = pts.last().totalVolumeMgReps - pts.first().totalVolumeMgReps
+            formatMetricTrend(delta, ExerciseProgressMetric.VOLUME, unit, lang)
         }
         val volumeBreakdown = volumeData.exerciseBreakdown.map { rank ->
             val pct = (rank.shareFraction * 100f).toInt().coerceIn(0, 100)
@@ -249,18 +276,21 @@ class AnalyticsViewModel @Inject constructor(
             overallReps = intFmt.format(overall.totalReps),
             overallVolume = WorkoutCalculations.formatVolume(overall.totalVolumeMgReps, unit),
             overallAvgDuration = if (overall.totalSessions > 0) {
-                AppLocaleManager.formatMinutesDuration(overall.averageDurationSeconds, lang)
+                formatReadableDuration(overall.averageDurationSeconds, lang)
             } else {
-                AppLocaleManager.pick(lang, "0 mnt", "0 min")
+                AppLocaleManager.pick(lang, "0 menit", "0 min")
             },
             overallFrequencySummary = freqSummary,
             weeklyFrequencyBars = weeklyBars,
             exerciseOptions = exerciseOptions,
             selectedExerciseKey = chosenOption?.key,
             selectedExerciseName = chosenOption?.label.orEmpty(),
-            selectedMetric = controls.selectedMetric,
+            selectedMetric = effectiveMetric,
             progressChartTitle = progressTitle,
             progressPoints = progressPoints,
+            progressYAxisMax = progressYAxisMax,
+            progressYAxisMin = progressYAxisMin,
+            progressTrendSummary = progressTrendSummary,
             previousSessionComparison = prevComparison,
             bestInRangeComparison = bestComparison,
             volumeTotalFormatted = WorkoutCalculations.formatVolume(volumeData.totalVolumeMgReps, unit),
@@ -276,6 +306,9 @@ class AnalyticsViewModel @Inject constructor(
             } ?: AppLocaleManager.pick(lang, "Belum ada sesi memenuhi", "No eligible sessions"),
             volumeHighestSessionId = highestVol?.sessionId,
             volumeSessionPoints = volumePoints,
+            volumeYAxisMax = volumeYAxisMax,
+            volumeYAxisMin = volumeYAxisMin,
+            volumeTrendSummary = volumeTrendSummary,
             volumeExerciseBreakdown = volumeBreakdown,
             prGroups = prGroupsUi,
             selectedPrDetail = selectedPr,
@@ -360,11 +393,21 @@ class AnalyticsViewModel @Inject constructor(
     }
 
     fun onSelectExercise(exerciseKey: String) {
-        controlsFlow.update { it.copy(selectedExerciseKey = exerciseKey) }
+        controlsFlow.update {
+            it.copy(
+                selectedExerciseKey = exerciseKey,
+                userPickedMetricManually = false,
+            )
+        }
     }
 
     fun onSelectMetric(metric: ExerciseProgressMetric) {
-        controlsFlow.update { it.copy(selectedMetric = metric) }
+        controlsFlow.update {
+            it.copy(
+                selectedMetric = metric,
+                userPickedMetricManually = true,
+            )
+        }
     }
 
     fun onOpenPrDetail(prId: String) {
@@ -397,6 +440,72 @@ class AnalyticsViewModel @Inject constructor(
         ExerciseProgressMetric.REPS -> "$canonical reps"
         ExerciseProgressMetric.VOLUME -> WorkoutCalculations.formatVolume(canonical, unit)
         ExerciseProgressMetric.DURATION -> SetInputValidator.formatDurationMmSs(canonical.toInt())
+    }
+
+    private fun formatReadableDuration(durationSeconds: Long, language: AppLanguage): String {
+        val totalMin = (durationSeconds / 60L).coerceAtLeast(0L)
+        if (totalMin == 0L && durationSeconds > 0L) {
+            return AppLocaleManager.pick(language, "< 1 menit", "< 1 min")
+        }
+        val hours = totalMin / 60L
+        val mins = totalMin % 60L
+        return if (hours > 0L) {
+            if (mins > 0L) {
+                AppLocaleManager.pick(language, "${hours} jam ${mins} menit", "${hours}h ${mins}m")
+            } else {
+                AppLocaleManager.pick(language, "${hours} jam", "${hours}h")
+            }
+        } else {
+            AppLocaleManager.pick(language, "$totalMin menit", "$totalMin min")
+        }
+    }
+
+    private fun formatMetricTrend(
+        deltaCanonical: Long,
+        metric: ExerciseProgressMetric,
+        unit: WeightUnit,
+        language: AppLanguage,
+    ): String {
+        if (deltaCanonical == 0L) {
+            return AppLocaleManager.pick(language, "Stabil dari sesi awal", "Unchanged from first session")
+        }
+        val sign = if (deltaCanonical > 0L) "+" else "-"
+        val absVal = kotlin.math.abs(deltaCanonical)
+        val formattedAbs = when (metric) {
+            ExerciseProgressMetric.WEIGHT -> WorkoutCalculations.formatDisplayWeightWithUnit(absVal, unit)
+            ExerciseProgressMetric.REPS -> "$absVal reps"
+            ExerciseProgressMetric.VOLUME -> WorkoutCalculations.formatVolume(absVal, unit)
+            ExerciseProgressMetric.DURATION -> SetInputValidator.formatDurationMmSs(absVal.toInt())
+        }
+        return AppLocaleManager.pick(
+            language,
+            "$sign$formattedAbs dari sesi awal",
+            "$sign$formattedAbs since first session",
+        )
+    }
+
+    private fun recommendedMetricForExercise(
+        sessions: List<com.cycoel.gymtracker.domain.model.WorkoutSession>,
+        exerciseKey: String,
+    ): ExerciseProgressMetric {
+        val matchingExercises = sessions
+            .sortedByDescending { it.startedAtEpochMs }
+            .flatMap { it.exercises }
+            .filter { HistoryFilterEngine.exerciseFilterKey(it) == exerciseKey }
+        val latest = matchingExercises.firstOrNull() ?: return ExerciseProgressMetric.WEIGHT
+        return when (latest.exerciseTypeSnapshot) {
+            ExerciseType.WEIGHTED -> ExerciseProgressMetric.WEIGHT
+            ExerciseType.DURATION -> ExerciseProgressMetric.DURATION
+            ExerciseType.BODYWEIGHT -> {
+                val hasAddedWeight = matchingExercises.any { ex ->
+                    ex.sets.any { set ->
+                        set.bodyweightMode == com.cycoel.gymtracker.domain.model.BodyweightMode.ADDED_WEIGHT &&
+                            (set.weightMg ?: 0L) > 0L
+                    }
+                }
+                if (hasAddedWeight) ExerciseProgressMetric.WEIGHT else ExerciseProgressMetric.REPS
+            }
+        }
     }
 
     private fun formatPrRowLabel(

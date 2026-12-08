@@ -101,6 +101,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -112,8 +114,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -146,6 +150,7 @@ fun ActiveWorkoutScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val appLanguage = LocalAppLanguage.current
+    var pendingFocusSetId by remember { mutableStateOf<String?>(null) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -172,6 +177,9 @@ fun ActiveWorkoutScreen(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
+                }
+                is ActiveWorkoutEvent.FocusSet -> {
+                    pendingFocusSetId = event.setId
                 }
             }
         }
@@ -359,6 +367,12 @@ fun ActiveWorkoutScreen(
                         ActiveExerciseCard(
                             exercise = exercise,
                             weightUnit = uiState.weightUnit,
+                            pendingFocusSetId = pendingFocusSetId,
+                            onFocusConsumed = { consumedId ->
+                                if (pendingFocusSetId == consumedId) {
+                                    pendingFocusSetId = null
+                                }
+                            },
                             onAddSet = { viewModel.onAddSet(exercise.id) },
                             onWeightChange = { setId, raw ->
                                 viewModel.onWeightInputChange(exercise.id, setId, raw)
@@ -534,6 +548,8 @@ fun ActiveWorkoutScreen(
 private fun ActiveExerciseCard(
     exercise: ActiveExerciseUi,
     weightUnit: WeightUnit,
+    pendingFocusSetId: String?,
+    onFocusConsumed: (String) -> Unit,
     onAddSet: () -> Unit,
     onWeightChange: (setId: String, raw: String) -> Unit,
     onRepsChange: (setId: String, raw: String) -> Unit,
@@ -588,8 +604,10 @@ private fun ActiveExerciseCard(
 
             if (exercise.sets.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(10.dp))
-                SetHeaderRow(type = exercise.type, unitHeader = unitHeader)
-                Spacer(modifier = Modifier.height(6.dp))
+                if (exercise.type != ExerciseType.BODYWEIGHT) {
+                    SetHeaderRow(type = exercise.type, unitHeader = unitHeader)
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     exercise.sets.forEach { set ->
@@ -598,6 +616,8 @@ private fun ActiveExerciseCard(
                             type = exercise.type,
                             set = set,
                             unitHeader = unitHeader,
+                            shouldRequestFocus = pendingFocusSetId == set.id,
+                            onFocusConsumed = { onFocusConsumed(set.id) },
                             onWeightChange = { onWeightChange(set.id, it) },
                             onRepsChange = { onRepsChange(set.id, it) },
                             onDurationChange = { onDurationChange(set.id, it) },
@@ -724,6 +744,8 @@ private fun ActiveSetRow(
     type: ExerciseType,
     set: ActiveSetUi,
     unitHeader: String,
+    shouldRequestFocus: Boolean,
+    onFocusConsumed: () -> Unit,
     onWeightChange: (String) -> Unit,
     onRepsChange: (String) -> Unit,
     onDurationChange: (String) -> Unit,
@@ -744,6 +766,225 @@ private fun ActiveSetRow(
         animationSpec = tween(200),
         label = "set_row_bg",
     )
+
+    val completeBg by animateColorAsState(
+        targetValue = if (set.isCompleted) {
+            extendedColors.successContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        animationSpec = tween(180),
+        label = "complete_bg",
+    )
+    val completeBorder by animateColorAsState(
+        targetValue = if (set.isCompleted) {
+            extendedColors.success
+        } else {
+            MaterialTheme.colorScheme.outline
+        },
+        animationSpec = tween(180),
+        label = "complete_border",
+    )
+    val completeTint by animateColorAsState(
+        targetValue = if (set.isCompleted) {
+            extendedColors.success
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(180),
+        label = "complete_tint",
+    )
+    val checkScale by animateFloatAsState(
+        targetValue = if (set.isCompleted) 1.06f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "complete_scale",
+    )
+    val completeDesc = if (set.isCompleted) {
+        tr("Set $setNumber selesai untuk $exerciseName", "Completed set $setNumber for $exerciseName")
+    } else {
+        tr("Tandai set $setNumber selesai untuk $exerciseName", "Complete set $setNumber for $exerciseName")
+    }
+
+    val actionButtons: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .graphicsLayer {
+                    scaleX = checkScale
+                    scaleY = checkScale
+                }
+                .clip(CircleShape)
+                .background(completeBg)
+                .border(
+                    width = if (set.isCompleted) 1.5.dp else 1.dp,
+                    color = completeBorder,
+                    shape = CircleShape,
+                )
+                .semantics {
+                    contentDescription = completeDesc
+                }
+                .clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onToggleComplete()
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = null,
+                tint = completeTint,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+
+        IconButton(
+            onClick = onDeleteSet,
+            modifier = Modifier.size(40.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = tr("Hapus set $setNumber untuk $exerciseName", "Delete set $setNumber for $exerciseName"),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+
+    if (type == ExerciseType.BODYWEIGHT) {
+        val mode = set.bodyweightMode ?: BodyweightMode.REPS_ONLY
+        val containerBorder = if (set.isCompleted) {
+            extendedColors.success.copy(alpha = 0.5f)
+        } else {
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            color = if (set.isCompleted) rowHighlightColor else MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, containerBorder),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // Row 1: Set number + full-width Mode Selector + Complete & Delete buttons
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = "#$setNumber",
+                        style = MaterialTheme.typography.labelLarge.tabularNumerals(),
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (set.isCompleted) extendedColors.success else MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.width(24.dp),
+                    )
+                    BodyweightModeSelector(
+                        mode = mode,
+                        contentDesc = tr("Mode bodyweight untuk $exerciseName set $setNumber", "Bodyweight mode for $exerciseName set $setNumber"),
+                        onSelectMode = onBodyweightModeChange,
+                        modifier = Modifier.weight(1f),
+                    )
+                    actionButtons()
+                }
+
+                // Row 2: Spacious inputs with clear inline labels
+                if (mode == BodyweightMode.REPS_ONLY) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Text(
+                            text = "REPS",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        CompactSetInputField(
+                            value = set.repsText,
+                            onValueChange = onRepsChange,
+                            placeholder = tr("Jumlah reps", "Reps"),
+                            contentDesc = tr("Reps untuk $exerciseName set $setNumber", "Reps for $exerciseName set $setNumber"),
+                            keyboardType = KeyboardType.Number,
+                            isError = set.validationError != null,
+                            requestFocus = shouldRequestFocus,
+                            onFocusConsumed = onFocusConsumed,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                } else {
+                    val weightLabel = if (mode == BodyweightMode.ADDED_WEIGHT) {
+                        tr("TAMBAHAN (+$unitHeader)", "ADDED (+$unitHeader)")
+                    } else {
+                        tr("BANTUAN (-$unitHeader)", "ASSISTED (-$unitHeader)")
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = weightLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            CompactSetInputField(
+                                value = set.weightText,
+                                onValueChange = onWeightChange,
+                                placeholder = "0",
+                                contentDesc = tr("Beban untuk $exerciseName set $setNumber", "Weight for $exerciseName set $setNumber"),
+                                keyboardType = KeyboardType.Decimal,
+                                isError = set.validationError != null,
+                                requestFocus = shouldRequestFocus,
+                                onFocusConsumed = onFocusConsumed,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = "REPS",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                            CompactSetInputField(
+                                value = set.repsText,
+                                onValueChange = onRepsChange,
+                                placeholder = "0",
+                                contentDesc = tr("Reps untuk $exerciseName set $setNumber", "Reps for $exerciseName set $setNumber"),
+                                keyboardType = KeyboardType.Number,
+                                isError = set.validationError != null,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+
+                if (set.validationError != null) {
+                    Text(
+                        text = AppLocaleManager.localizeDomainError(set.validationError, appLanguage),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        }
+        return
+    }
 
     Column(
         modifier = Modifier
@@ -775,6 +1016,8 @@ private fun ActiveSetRow(
                         contentDesc = tr("Beban untuk $exerciseName set $setNumber", "Weight for $exerciseName set $setNumber"),
                         keyboardType = KeyboardType.Decimal,
                         isError = set.validationError != null,
+                        requestFocus = shouldRequestFocus,
+                        onFocusConsumed = onFocusConsumed,
                         modifier = Modifier.weight(1f),
                     )
                     CompactSetInputField(
@@ -787,51 +1030,6 @@ private fun ActiveSetRow(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                ExerciseType.BODYWEIGHT -> {
-                    val mode = set.bodyweightMode ?: BodyweightMode.REPS_ONLY
-                    BodyweightModeSelector(
-                        mode = mode,
-                        contentDesc = tr("Mode bodyweight untuk $exerciseName set $setNumber", "Bodyweight mode for $exerciseName set $setNumber"),
-                        onSelectMode = onBodyweightModeChange,
-                        modifier = Modifier.weight(1.25f),
-                    )
-                    if (mode == BodyweightMode.REPS_ONLY) {
-                        CompactSetInputField(
-                            value = set.repsText,
-                            onValueChange = onRepsChange,
-                            placeholder = "Reps",
-                            contentDesc = tr("Reps untuk $exerciseName set $setNumber", "Reps for $exerciseName set $setNumber"),
-                            keyboardType = KeyboardType.Number,
-                            isError = set.validationError != null,
-                            modifier = Modifier.weight(1.35f),
-                        )
-                    } else {
-                        val prefix = if (mode == BodyweightMode.ADDED_WEIGHT) "+" else "-"
-                        Row(
-                            modifier = Modifier.weight(1.35f),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            CompactSetInputField(
-                                value = set.weightText,
-                                onValueChange = onWeightChange,
-                                placeholder = "$prefix$unitHeader",
-                                contentDesc = tr("Beban untuk $exerciseName set $setNumber", "Weight for $exerciseName set $setNumber"),
-                                keyboardType = KeyboardType.Decimal,
-                                isError = set.validationError != null,
-                                modifier = Modifier.weight(1f),
-                            )
-                            CompactSetInputField(
-                                value = set.repsText,
-                                onValueChange = onRepsChange,
-                                placeholder = "Reps",
-                                contentDesc = tr("Reps untuk $exerciseName set $setNumber", "Reps for $exerciseName set $setNumber"),
-                                keyboardType = KeyboardType.Number,
-                                isError = set.validationError != null,
-                                modifier = Modifier.weight(0.85f),
-                            )
-                        }
-                    }
-                }
                 ExerciseType.DURATION -> {
                     CompactSetInputField(
                         value = set.durationText,
@@ -840,6 +1038,8 @@ private fun ActiveSetRow(
                         contentDesc = tr("Durasi untuk $exerciseName set $setNumber", "Duration for $exerciseName set $setNumber"),
                         keyboardType = KeyboardType.Ascii,
                         isError = set.validationError != null,
+                        requestFocus = shouldRequestFocus,
+                        onFocusConsumed = onFocusConsumed,
                         modifier = Modifier.weight(1.1f),
                     )
                     CompactSetInputField(
@@ -852,91 +1052,10 @@ private fun ActiveSetRow(
                         modifier = Modifier.weight(0.9f),
                     )
                 }
+                ExerciseType.BODYWEIGHT -> Unit
             }
 
-            // Complete Set circular toggle with animated color, spring scale, and haptic feedback
-            val completeBg by animateColorAsState(
-                targetValue = if (set.isCompleted) {
-                    extendedColors.successContainer
-                } else {
-                    MaterialTheme.colorScheme.surface
-                },
-                animationSpec = tween(180),
-                label = "complete_bg",
-            )
-            val completeBorder by animateColorAsState(
-                targetValue = if (set.isCompleted) {
-                    extendedColors.success
-                } else {
-                    MaterialTheme.colorScheme.outline
-                },
-                animationSpec = tween(180),
-                label = "complete_border",
-            )
-            val completeTint by animateColorAsState(
-                targetValue = if (set.isCompleted) {
-                    extendedColors.success
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                animationSpec = tween(180),
-                label = "complete_tint",
-            )
-            val checkScale by animateFloatAsState(
-                targetValue = if (set.isCompleted) 1.06f else 1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-                label = "complete_scale",
-            )
-            val completeDesc = if (set.isCompleted) {
-                tr("Set $setNumber selesai untuk $exerciseName", "Completed set $setNumber for $exerciseName")
-            } else {
-                tr("Tandai set $setNumber selesai untuk $exerciseName", "Complete set $setNumber for $exerciseName")
-            }
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .graphicsLayer {
-                        scaleX = checkScale
-                        scaleY = checkScale
-                    }
-                    .clip(CircleShape)
-                    .background(completeBg)
-                    .border(
-                        width = if (set.isCompleted) 1.5.dp else 1.dp,
-                        color = completeBorder,
-                        shape = CircleShape,
-                    )
-                    .semantics {
-                        contentDescription = completeDesc
-                    }
-                    .clickable {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onToggleComplete()
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = null,
-                    tint = completeTint,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-
-            IconButton(
-                onClick = onDeleteSet,
-                modifier = Modifier.size(40.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = tr("Hapus set $setNumber untuk $exerciseName", "Delete set $setNumber for $exerciseName"),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            actionButtons()
         }
 
         if (set.validationError != null) {
@@ -959,8 +1078,30 @@ private fun CompactSetInputField(
     keyboardType: KeyboardType,
     isError: Boolean,
     modifier: Modifier = Modifier,
+    requestFocus: Boolean = false,
+    onFocusConsumed: () -> Unit = {},
 ) {
     val extendedColors = LocalGymTrackerColors.current
+    val focusRequester = remember { FocusRequester() }
+    var textFieldValue by remember {
+        mutableStateOf(TextFieldValue(text = value, selection = TextRange(value.length)))
+    }
+
+    if (textFieldValue.text != value) {
+        textFieldValue = TextFieldValue(text = value, selection = TextRange(value.length))
+    }
+
+    LaunchedEffect(requestFocus) {
+        if (requestFocus) {
+            textFieldValue = TextFieldValue(
+                text = value,
+                selection = TextRange(0, value.length),
+            )
+            runCatching { focusRequester.requestFocus() }
+            onFocusConsumed()
+        }
+    }
+
     Surface(
         modifier = modifier.height(40.dp),
         shape = RoundedCornerShape(10.dp),
@@ -983,8 +1124,13 @@ private fun CompactSetInputField(
                 )
             }
             BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
+                value = textFieldValue,
+                onValueChange = { next ->
+                    textFieldValue = next
+                    if (next.text != value) {
+                        onValueChange(next.text)
+                    }
+                },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface,
@@ -995,6 +1141,7 @@ private fun CompactSetInputField(
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .focusRequester(focusRequester)
                     .semantics { contentDescription = contentDesc },
             )
         }
@@ -1009,10 +1156,10 @@ private fun BodyweightModeSelector(
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val shortLabel = when (mode) {
+    val label = when (mode) {
         BodyweightMode.REPS_ONLY -> tr("Reps Saja", "Reps Only")
-        BodyweightMode.ADDED_WEIGHT -> tr("Beban +", "Added Wt")
-        BodyweightMode.ASSISTED_WEIGHT -> tr("Bantuan -", "Assist Wt")
+        BodyweightMode.ADDED_WEIGHT -> tr("Tambahan (+)", "Added (+)")
+        BodyweightMode.ASSISTED_WEIGHT -> tr("Bantuan (-)", "Assisted (-)")
     }
 
     Box(modifier = modifier) {
@@ -1028,23 +1175,24 @@ private fun BodyweightModeSelector(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 6.dp),
+                    .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = shortLabel,
-                    style = MaterialTheme.typography.labelMedium,
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
                 Icon(
                     imageVector = Icons.Default.ArrowDropDown,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }

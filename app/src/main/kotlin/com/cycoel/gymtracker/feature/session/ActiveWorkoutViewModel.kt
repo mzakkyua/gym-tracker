@@ -322,7 +322,23 @@ class ActiveWorkoutViewModel @Inject constructor(
             val now = clockProvider.nowEpochMs()
             when (val res = WorkoutSessionEngine.addSet(draft, draftExerciseId, now, idGenerator)) {
                 is EngineResult.Error -> setError(res.message)
-                is EngineResult.Success -> activeDraftRepository.saveDraft(res.value)
+                is EngineResult.Success -> {
+                    val updatedDraft = res.value
+                    val addedSet = updatedDraft.exercises
+                        .firstOrNull { it.id == draftExerciseId }
+                        ?.sets
+                        ?.lastOrNull()
+                    if (addedSet != null) {
+                        val unit = prefsFlow.value.weightUnit
+                        rawInputsFlow.update { map ->
+                            map + (addedSet.id to buildInitialRawInputs(addedSet, unit))
+                        }
+                    }
+                    activeDraftRepository.saveDraft(updatedDraft)
+                    if (addedSet != null) {
+                        _events.emit(ActiveWorkoutEvent.FocusSet(addedSet.id))
+                    }
+                }
             }
         }
     }

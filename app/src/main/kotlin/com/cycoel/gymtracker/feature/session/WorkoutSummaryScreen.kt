@@ -432,6 +432,76 @@ fun WorkoutSummaryScreen(
         }
     }
 
+    // Option 2 (PO-confirmed): Unchecked filled sets warning dialog when saving
+    if (uiState.showUncompletedSetsDialog) {
+        val uncheckedCount = uiState.autoCompletedValidCount
+        val ignoredNoteId = if (uiState.ignoredRowCount > 0) {
+            " (${uiState.ignoredRowCount} set kosong/belum lengkap juga akan diabaikan.)"
+        } else {
+            ""
+        }
+        val ignoredNoteEn = if (uiState.ignoredRowCount > 0) {
+            " (${uiState.ignoredRowCount} empty or incomplete set(s) will also be ignored.)"
+        } else {
+            ""
+        }
+        AlertDialog(
+            onDismissRequest = viewModel::onDismissDialogs,
+            title = {
+                Text(
+                    text = tr("Ada set belum dicentang", "Unchecked sets found"),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = tr(
+                            "Ditemukan $uncheckedCount set terisi yang belum dicentang selesai (✓). Apakah set tersebut ingin disertakan ke History atau diabaikan?$ignoredNoteId",
+                            "Found $uncheckedCount filled set(s) not marked completed (✓). Do you want to include them in History or ignore them?$ignoredNoteEn",
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (uiState.checkedValidSetCount > 0) {
+                        OutlinedButton(
+                            onClick = { viewModel.onConfirmSave(includeUncompletedValidSets = false) },
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = tr(
+                                    "Abaikan & Simpan (${uiState.checkedValidSetCount} set dicentang)",
+                                    "Ignore & Save (${uiState.checkedValidSetCount} checked)",
+                                ),
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { viewModel.onConfirmSave(includeUncompletedValidSets = true) },
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    Text(tr("Sertakan & Simpan", "Include & Save"))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.onDismissDialogs()
+                        onBackToEdit()
+                    },
+                ) {
+                    Text(tr("Kembali Edit", "Back to Edit"))
+                }
+            },
+        )
+    }
+
     // Figma Screen 5: Incomplete sets warning dialog
     if (uiState.showIncompleteSetsDialog) {
         val count = uiState.ignoredRowCount

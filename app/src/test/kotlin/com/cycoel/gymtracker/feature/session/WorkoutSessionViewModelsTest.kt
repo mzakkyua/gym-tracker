@@ -281,12 +281,16 @@ class WorkoutSessionViewModelsTest {
         assertEquals(WorkoutDraftState.ACTIVE, activeVm.uiState.value.workoutState)
         assertNotNull(scheduler.scheduledDueAt)
 
-        // Add empty set 2 so Summary triggers Incomplete Sets Warning dialog
+        // Add set 2 -> auto-copies previous set values (82.5 kg x 8, unchecked) so Summary triggers Option 2 warning
         activeVm.onAddSet(ex.id)
         runCurrent()
-        assertEquals(2, activeVm.uiState.value.exercises.single().sets.size)
+        val setsAfterAdd = activeVm.uiState.value.exercises.single().sets
+        assertEquals(2, setsAfterAdd.size)
+        assertEquals("82.5", setsAfterAdd[1].weightText)
+        assertEquals("8", setsAfterAdd[1].repsText)
+        assertFalse(setsAfterAdd[1].isCompleted)
 
-        // Open Summary and save
+        // Open Summary and verify Option 2 unchecked-sets warning & ignore-unchecked save
         val finalizeUseCase = FinalizeWorkoutSessionUseCase(passThroughTx, draftRepo, sessionRepo, prRepo, ids, clock)
         val summaryVm = WorkoutSummaryViewModel(
             draftRepo, prRepo, prefsRepo, finalizeUseCase, scheduler, ids, clock,
@@ -295,17 +299,20 @@ class WorkoutSessionViewModelsTest {
         runCurrent()
 
         assertTrue(summaryVm.uiState.value.canSave)
-        assertEquals(1, summaryVm.uiState.value.totalValidSets)
-        assertEquals(1, summaryVm.uiState.value.ignoredRowCount)
+        assertEquals(2, summaryVm.uiState.value.totalValidSets)
+        assertEquals(1, summaryVm.uiState.value.autoCompletedValidCount)
+        assertEquals(1, summaryVm.uiState.value.checkedValidSetCount)
+        assertEquals(0, summaryVm.uiState.value.ignoredRowCount)
 
         summaryVm.onRequestSave()
         runCurrent()
-        assertTrue(summaryVm.uiState.value.showIncompleteSetsDialog)
+        assertTrue(summaryVm.uiState.value.showUncompletedSetsDialog)
 
-        summaryVm.onConfirmSave()
+        summaryVm.onConfirmSave(includeUncompletedValidSets = false)
         runCurrent()
         assertTrue(summaryVm.uiState.value.isSaved)
         assertEquals(1, sessionRepo.sessions.value.size)
+        assertEquals(1, sessionRepo.sessions.value.single().exercises.single().sets.size)
         assertNull(draftRepo.getActiveDraft())
         assertTrue(summaryVm.uiState.value.newRecords.isNotEmpty())
 

@@ -73,7 +73,9 @@ class FinalizeWorkoutSessionUseCase {
         this.clockProvider = clockProvider
         this.dataManagementDao = null
     }
-    suspend operator fun invoke(): EngineResult<FinalizedWorkoutResult> {
+    suspend operator fun invoke(
+        includeUncompletedValidSets: Boolean = true,
+    ): EngineResult<FinalizedWorkoutResult> {
         return transactionRunner.runInTransaction {
             val draft = activeDraftRepository.getActiveDraft()
                 ?: return@runInTransaction EngineResult.Error("No active workout draft found to save.")
@@ -84,6 +86,7 @@ class FinalizeWorkoutSessionUseCase {
                 nowEpochMs = now,
                 schemaVersion = GymTrackerDatabase.SCHEMA_VERSION,
                 idGenerator = idGenerator,
+                includeUncompletedValidSets = includeUncompletedValidSets,
             )
 
             val rawSession = when (built) {

@@ -72,6 +72,7 @@ class WorkoutSummaryViewModel(
 
     private data class OverlayState(
         val isSaving: Boolean = false,
+        val showUncompletedSetsDialog: Boolean = false,
         val showIncompleteSetsDialog: Boolean = false,
         val showConfirmSaveDialog: Boolean = false,
         val showNoValidSetsDialog: Boolean = false,
@@ -185,11 +186,13 @@ class WorkoutSummaryViewModel(
                 skippedExerciseCount = evaluation.skippedExerciseCount,
                 ignoredRowCount = evaluation.ignoredRowCount,
                 autoCompletedValidCount = evaluation.autoCompletedValidCount,
+                checkedValidSetCount = (evaluation.totalValidSetCount - evaluation.autoCompletedValidCount).coerceAtLeast(0),
                 canSave = evaluation.canSave,
                 note = draft.note.trim(),
                 weightUnit = unit,
                 newRecords = previewPrs,
                 exerciseDetails = details,
+                showUncompletedSetsDialog = overlay.showUncompletedSetsDialog,
                 showIncompleteSetsDialog = overlay.showIncompleteSetsDialog,
                 showConfirmSaveDialog = overlay.showConfirmSaveDialog,
                 showNoValidSetsDialog = overlay.showNoValidSetsDialog,
@@ -220,6 +223,7 @@ class WorkoutSummaryViewModel(
         if (state.isSaved || state.isSaving) return
         when {
             !state.canSave -> overlayFlow.update { it.copy(showNoValidSetsDialog = true) }
+            state.autoCompletedValidCount > 0 -> overlayFlow.update { it.copy(showUncompletedSetsDialog = true) }
             state.ignoredRowCount > 0 -> overlayFlow.update { it.copy(showIncompleteSetsDialog = true) }
             else -> overlayFlow.update { it.copy(showConfirmSaveDialog = true) }
         }
@@ -228,6 +232,7 @@ class WorkoutSummaryViewModel(
     fun onDismissDialogs() {
         overlayFlow.update {
             it.copy(
+                showUncompletedSetsDialog = false,
                 showIncompleteSetsDialog = false,
                 showConfirmSaveDialog = false,
                 showNoValidSetsDialog = false,
@@ -236,18 +241,19 @@ class WorkoutSummaryViewModel(
         }
     }
 
-    fun onConfirmSave() {
+    fun onConfirmSave(includeUncompletedValidSets: Boolean = true) {
         if (overlayFlow.value.isSaving || savedResultFlow.value != null) return
         viewModelScope.launch {
             overlayFlow.update {
                 it.copy(
                     isSaving = true,
+                    showUncompletedSetsDialog = false,
                     showIncompleteSetsDialog = false,
                     showConfirmSaveDialog = false,
                     errorMessage = null,
                 )
             }
-            when (val result = finalizeWorkoutSessionUseCase()) {
+            when (val result = finalizeWorkoutSessionUseCase(includeUncompletedValidSets = includeUncompletedValidSets)) {
                 is EngineResult.Error -> {
                     overlayFlow.update {
                         it.copy(isSaving = false, errorMessage = result.message)

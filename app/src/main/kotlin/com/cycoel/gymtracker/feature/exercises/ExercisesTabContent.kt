@@ -58,6 +58,7 @@ import com.cycoel.gymtracker.core.ui.components.ConfirmDeleteDialog
 import com.cycoel.gymtracker.core.ui.components.EmptyStateCard
 import com.cycoel.gymtracker.core.ui.components.ExerciseEditorDialog
 import com.cycoel.gymtracker.core.ui.components.ExerciseTypeChip
+import com.cycoel.gymtracker.core.ui.components.ExerciseTypeIconBadge
 import com.cycoel.gymtracker.core.ui.components.GymTrackerFilterChip
 import com.cycoel.gymtracker.core.ui.components.localizedLabel
 import com.cycoel.gymtracker.domain.model.EntityLifecycle
@@ -300,100 +301,183 @@ private fun ExerciseItemCard(
         ),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+        if (compact) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 12.dp),
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    ExerciseTypeIconBadge(type = exercise.type, sizeDp = 34)
+                    ExerciseOverflowMenuButton(
+                        exerciseName = exercise.name,
+                        isArchived = isArchived,
+                        menuExpanded = menuExpanded,
+                        onExpand = { menuExpanded = true },
+                        onDismiss = { menuExpanded = false },
+                        onEdit = onEdit,
+                        onArchive = onArchive,
+                        onRestore = onRestore,
+                        onDelete = onDelete,
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = exercise.name,
-                    style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = if (isArchived) {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     },
-                    maxLines = if (compact) 2 else 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.padding(end = 8.dp),
                 )
-                if (isArchived && !compact) {
-                    ArchivedBadgeChip(modifier = Modifier.padding(end = 4.dp))
-                }
-                Box {
-                    IconButton(
-                        onClick = { menuExpanded = true },
-                        modifier = Modifier.size(44.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = tr("Opsi lainnya untuk ${exercise.name}", "More options for ${exercise.name}"),
-                        )
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(end = 8.dp),
+                ) {
+                    ExerciseTypeChip(type = exercise.type)
+                    if (isArchived) {
+                        ArchivedBadgeChip()
                     }
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
+                    item.categories.forEach { category ->
+                        CategoryBadgeChip(name = category.name)
+                    }
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ExerciseTypeIconBadge(type = exercise.type, sizeDp = 40)
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        DropdownMenuItem(
-                            text = { Text(tr("Edit", "Edit")) },
-                            onClick = {
-                                menuExpanded = false
-                                onEdit()
+                        Text(
+                            text = exercise.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isArchived) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
                             },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                         if (isArchived) {
-                            DropdownMenuItem(
-                                text = { Text(tr("Pulihkan", "Restore")) },
-                                onClick = {
-                                    menuExpanded = false
-                                    onRestore()
-                                },
-                            )
-                        } else {
-                            DropdownMenuItem(
-                                text = { Text(tr("Arsipkan", "Archive")) },
-                                onClick = {
-                                    menuExpanded = false
-                                    onArchive()
-                                },
-                            )
+                            ArchivedBadgeChip()
                         }
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = tr("Hapus Permanen", "Delete Permanently"),
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onDelete()
-                            },
-                        )
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        ExerciseTypeChip(type = exercise.type)
+                        item.categories.forEach { category ->
+                            CategoryBadgeChip(name = category.name)
+                        }
                     }
                 }
+                Spacer(modifier = Modifier.width(4.dp))
+                ExerciseOverflowMenuButton(
+                    exerciseName = exercise.name,
+                    isArchived = isArchived,
+                    menuExpanded = menuExpanded,
+                    onExpand = { menuExpanded = true },
+                    onDismiss = { menuExpanded = false },
+                    onEdit = onEdit,
+                    onArchive = onArchive,
+                    onRestore = onRestore,
+                    onDelete = onDelete,
+                )
             }
+        }
+    }
+}
 
-            Spacer(modifier = Modifier.height(6.dp))
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.padding(end = 8.dp),
-            ) {
-                ExerciseTypeChip(type = exercise.type)
-                if (isArchived && compact) {
-                    ArchivedBadgeChip()
-                }
-                item.categories.forEach { category ->
-                    CategoryBadgeChip(name = category.name)
-                }
+@Composable
+private fun ExerciseOverflowMenuButton(
+    exerciseName: String,
+    isArchived: Boolean,
+    menuExpanded: Boolean,
+    onExpand: () -> Unit,
+    onDismiss: () -> Unit,
+    onEdit: () -> Unit,
+    onArchive: () -> Unit,
+    onRestore: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Box {
+        IconButton(
+            onClick = onExpand,
+            modifier = Modifier.size(44.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Default.MoreVert,
+                contentDescription = tr("Opsi lainnya untuk $exerciseName", "More options for $exerciseName"),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = onDismiss,
+        ) {
+            DropdownMenuItem(
+                text = { Text(tr("Edit", "Edit")) },
+                onClick = {
+                    onDismiss()
+                    onEdit()
+                },
+            )
+            if (isArchived) {
+                DropdownMenuItem(
+                    text = { Text(tr("Pulihkan", "Restore")) },
+                    onClick = {
+                        onDismiss()
+                        onRestore()
+                    },
+                )
+            } else {
+                DropdownMenuItem(
+                    text = { Text(tr("Arsipkan", "Archive")) },
+                    onClick = {
+                        onDismiss()
+                        onArchive()
+                    },
+                )
             }
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = tr("Hapus Permanen", "Delete Permanently"),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                },
+                onClick = {
+                    onDismiss()
+                    onDelete()
+                },
+            )
         }
     }
 }

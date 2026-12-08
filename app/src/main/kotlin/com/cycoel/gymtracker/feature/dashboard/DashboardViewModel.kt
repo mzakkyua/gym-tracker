@@ -69,7 +69,7 @@ class DashboardViewModel @Inject constructor(
             )
         }
 
-        val freqUnit = AppLocaleManager.pick(prefs.language, "/mgg", "/wk")
+        val freqUnit = AppLocaleManager.pick(prefs.language, "/minggu", "/wk")
         val freqFormatted = String.format(Locale.US, "%.1f%s", summary.workoutsPerWeek, freqUnit)
 
         DashboardUiState(

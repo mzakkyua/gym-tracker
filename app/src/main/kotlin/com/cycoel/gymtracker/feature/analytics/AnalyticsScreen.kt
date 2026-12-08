@@ -22,12 +22,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Scale
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -61,6 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -120,36 +127,41 @@ fun AnalyticsScreen(
                     )
                 },
                 actions = {
-                    Box(modifier = Modifier.padding(end = 8.dp)) {
-                        GymTrackerFilterChip(
-                            selected = true,
-                            label = "Global: ${uiState.globalDateFilter.preset.shortLabel(appLanguage)}",
-                            onClick = { showGlobalMenu = true },
-                        )
-                        DropdownMenu(
-                            expanded = showGlobalMenu,
-                            onDismissRequest = { showGlobalMenu = false },
-                        ) {
-                            AnalyticsDateRangePreset.entries.forEach { preset ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = when (preset) {
-                                                AnalyticsDateRangePreset.D7 -> tr("7 hari terakhir", "Last 7 days")
-                                                AnalyticsDateRangePreset.D30 -> tr("30 hari terakhir", "Last 30 days")
-                                                AnalyticsDateRangePreset.M3 -> tr("3 bulan terakhir", "Last 3 months")
-                                                AnalyticsDateRangePreset.M6 -> tr("6 bulan terakhir", "Last 6 months")
-                                                AnalyticsDateRangePreset.Y1 -> tr("1 tahun terakhir", "Last 1 year")
-                                                AnalyticsDateRangePreset.ALL_TIME -> tr("Semua Waktu", "All Time")
-                                                AnalyticsDateRangePreset.CUSTOM -> tr("Rentang Tanggal Kustom...", "Custom Date Range...")
-                                            },
-                                        )
-                                    },
-                                    onClick = {
-                                        showGlobalMenu = false
-                                        viewModel.onSelectGlobalDatePreset(preset)
-                                    },
-                                )
+                    if (uiState.selectedTab != AnalyticsTab.RECORDS) {
+                        Box(modifier = Modifier.padding(end = 8.dp)) {
+                            GymTrackerFilterChip(
+                                selected = true,
+                                label = tr(
+                                    "Semua Tab: ${uiState.globalDateFilter.preset.shortLabel(appLanguage)}",
+                                    "All Tabs: ${uiState.globalDateFilter.preset.shortLabel(appLanguage)}",
+                                ),
+                                onClick = { showGlobalMenu = true },
+                            )
+                            DropdownMenu(
+                                expanded = showGlobalMenu,
+                                onDismissRequest = { showGlobalMenu = false },
+                            ) {
+                                AnalyticsDateRangePreset.entries.forEach { preset ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = when (preset) {
+                                                    AnalyticsDateRangePreset.D7 -> tr("7 hari terakhir", "Last 7 days")
+                                                    AnalyticsDateRangePreset.D30 -> tr("30 hari terakhir", "Last 30 days")
+                                                    AnalyticsDateRangePreset.M3 -> tr("3 bulan terakhir", "Last 3 months")
+                                                    AnalyticsDateRangePreset.M6 -> tr("6 bulan terakhir", "Last 6 months")
+                                                    AnalyticsDateRangePreset.Y1 -> tr("1 tahun terakhir", "Last 1 year")
+                                                    AnalyticsDateRangePreset.ALL_TIME -> tr("Semua Waktu", "All Time")
+                                                    AnalyticsDateRangePreset.CUSTOM -> tr("Rentang Tanggal Kustom...", "Custom Date Range...")
+                                                },
+                                            )
+                                        },
+                                        onClick = {
+                                            showGlobalMenu = false
+                                            viewModel.onSelectGlobalDatePreset(preset)
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
@@ -369,31 +381,105 @@ private fun OverallTabContent(
         }
 
         item(key = "overall_kpis", contentType = "overall_kpis") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Hero summary card: Sessions + human-readable frequency in one clear glance
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.FitnessCenter,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = tr(
+                                        "${uiState.overallSessions} Sesi Latihan",
+                                        if (uiState.overallSessions == 1) "1 Workout Session" else "${uiState.overallSessions} Workout Sessions",
+                                    ),
+                                    style = MaterialTheme.typography.titleMedium.tabularNumerals(),
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                CompactChip(
+                                    text = uiState.activeTabDateFilter.rangeSubtitle(appLanguage),
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = tr(
+                                    "Frekuensi: ${uiState.overallFrequencySummary}",
+                                    "Frequency: ${uiState.overallFrequencySummary}",
+                                ),
+                                style = MaterialTheme.typography.bodySmall.tabularNumerals(),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    AnalyticsStatCard(tr("Total Sesi", "Total Sessions"), uiState.overallSessions.toString(), Modifier.weight(1f))
-                    AnalyticsStatCard(tr("Total Exercise", "Total Exercises"), uiState.overallExercises.toString(), Modifier.weight(1f))
+                    AnalyticsStatCard(
+                        label = "Total Volume",
+                        value = uiState.overallVolume,
+                        icon = Icons.Default.Scale,
+                        modifier = Modifier.weight(1f),
+                    )
+                    AnalyticsStatCard(
+                        label = tr("Durasi Rata-rata", "Avg Duration"),
+                        value = uiState.overallAvgDuration,
+                        icon = Icons.Default.Timer,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    AnalyticsStatCard(tr("Total Set", "Total Sets"), uiState.overallSets.toString(), Modifier.weight(1f))
-                    AnalyticsStatCard("Total Reps", uiState.overallReps, Modifier.weight(1f))
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    AnalyticsStatCard("Total Volume", uiState.overallVolume, Modifier.weight(1f))
-                    AnalyticsStatCard(tr("Durasi Rata-rata", "Avg Duration"), uiState.overallAvgDuration, Modifier.weight(1f))
+                    AnalyticsStatCard(
+                        label = tr("Total Set", "Total Sets"),
+                        value = uiState.overallSets.toString(),
+                        icon = Icons.Default.CheckCircle,
+                        modifier = Modifier.weight(1f),
+                    )
+                    AnalyticsStatCard(
+                        label = "Total Reps",
+                        value = uiState.overallReps,
+                        icon = Icons.Default.Repeat,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
                 AnalyticsStatCard(
-                    label = tr("Frekuensi Latihan", "Workout Frequency"),
-                    value = uiState.overallFrequencySummary,
+                    label = tr("Total Exercise Diselesaikan", "Completed Exercises"),
+                    value = uiState.overallExercises.toString(),
+                    icon = Icons.Default.FitnessCenter,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -401,10 +487,14 @@ private fun OverallTabContent(
 
         item(key = "overall_frequency_chart", contentType = "bar_chart") {
             AnalyticsBarChartCard(
-                title = tr("Latihan per minggu", "Workouts per week"),
+                title = tr("Frekuensi Mingguan", "Weekly Frequency"),
                 subtitle = uiState.activeTabDateFilter.rangeSubtitle(appLanguage),
                 items = uiState.weeklyFrequencyBars,
                 emptyMessage = tr("Belum ada latihan pada rentang tanggal ini.", "No workouts recorded in this date range."),
+                footerHint = tr(
+                    "Jumlah sesi latihan tiap minggu (mulai Senin).",
+                    "Number of workout sessions per week (starting Monday).",
+                ),
             )
         }
     }
@@ -476,6 +566,9 @@ private fun ExerciseProgressTabContent(
                     "No $metricLower data recorded for ${uiState.selectedExerciseName} in this range.",
                 ),
                 onOpenPointDetail = onOpenSessionDetail,
+                yAxisMaxLabel = uiState.progressYAxisMax,
+                yAxisMinLabel = uiState.progressYAxisMin,
+                trendSummary = uiState.progressTrendSummary,
             )
         }
 
@@ -516,12 +609,22 @@ private fun VolumeTabContent(
         modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "volume_date_row", contentType = "date_row") {
-            DateRangeSelectorRow(
-                activeFilter = uiState.activeTabDateFilter,
-                hasLocalOverride = uiState.hasLocalDateOverride,
-                onSelectPreset = onSelectDatePreset,
-                onResetOverride = onResetLocalOverride,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                DateRangeSelectorRow(
+                    activeFilter = uiState.activeTabDateFilter,
+                    hasLocalOverride = uiState.hasLocalDateOverride,
+                    onSelectPreset = onSelectDatePreset,
+                    onResetOverride = onResetLocalOverride,
+                )
+                Text(
+                    text = tr(
+                        "Volume dihitung dari total beban × repetisi pada set berbobot.",
+                        "Volume is calculated from total weight × reps on weighted sets.",
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         item(key = "volume_kpis", contentType = "volume_kpis") {
@@ -530,8 +633,8 @@ private fun VolumeTabContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    AnalyticsStatCard("Total Volume", uiState.volumeTotalFormatted, Modifier.weight(1f))
-                    AnalyticsStatCard(tr("Rata-rata / Sesi", "Avg / Session"), uiState.volumeAvgPerSessionFormatted, Modifier.weight(1f))
+                    AnalyticsStatCard("Total Volume", uiState.volumeTotalFormatted, Icons.Default.Scale, Modifier.weight(1f))
+                    AnalyticsStatCard(tr("Rata-rata / Sesi", "Avg / Session"), uiState.volumeAvgPerSessionFormatted, Icons.Default.Analytics, Modifier.weight(1f))
                 }
                 ComparisonCard(
                     title = tr("Sesi Volume Tertinggi", "Highest Volume Session"),
@@ -548,11 +651,14 @@ private fun VolumeTabContent(
 
         item(key = "volume_trend_chart", contentType = "bar_chart") {
             SessionLineChartCard(
-                title = tr("Volume per sesi", "Volume per session"),
+                title = tr("Volume per Sesi", "Volume per Session"),
                 rangeLabel = uiState.activeTabDateFilter.rangeSubtitle(appLanguage),
                 points = uiState.volumeSessionPoints,
                 emptyMessage = tr("Belum ada set bervolume pada rentang tanggal ini.", "No volume-generating sets recorded in this date range."),
                 onOpenPointDetail = onOpenSessionDetail,
+                yAxisMaxLabel = uiState.volumeYAxisMax,
+                yAxisMinLabel = uiState.volumeYAxisMin,
+                trendSummary = uiState.volumeTrendSummary,
             )
         }
 
@@ -642,8 +748,8 @@ private fun PersonalRecordsTabContent(
         item(key = "pr_caption", contentType = "pr_caption") {
             Text(
                 text = tr(
-                    "PR dihitung saat latihan disimpan dan dihitung ulang setelah History diedit atau dihapus.",
-                    "PRs are calculated when workouts are saved and recalculated after History edits or deletions.",
+                    "Rekor terbaik sepanjang masa per exercise. Ketuk rekor mana saja untuk melihat riwayat peningkatannya.",
+                    "All-time best records per exercise. Tap any record to see its progression history.",
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -950,6 +1056,7 @@ private fun ExerciseSelectorDropdown(
 private fun AnalyticsStatCard(
     label: String,
     value: String,
+    icon: ImageVector? = null,
     modifier: Modifier = Modifier,
 ) {
     Card(
@@ -963,14 +1070,35 @@ private fun AnalyticsStatCard(
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (icon != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleLarge.tabularNumerals(),
@@ -1012,7 +1140,7 @@ private fun ComparisonCard(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = stat.valueText,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLarge.tabularNumerals(),
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1022,7 +1150,7 @@ private fun ComparisonCard(
                 text = stat.dateText,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

@@ -12,6 +12,7 @@ data class PlansUiState(
     val isLoading: Boolean = true,
     val activePlans: List<WorkoutPlan> = emptyList(),
     val archivedPlans: List<WorkoutPlan> = emptyList(),
+    val lastUsedAtByPlanId: Map<String, Long> = emptyMap(),
     val pendingDeletePlan: WorkoutPlan? = null,
     val errorMessage: String? = null,
     val userMessage: String? = null,

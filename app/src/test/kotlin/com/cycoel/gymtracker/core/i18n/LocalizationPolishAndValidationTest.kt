@@ -1,5 +1,6 @@
 package com.cycoel.gymtracker.core.i18n
 
+import com.cycoel.gymtracker.core.ui.components.ExerciseNameModifiers
 import com.cycoel.gymtracker.domain.analytics.AnalyticsDateFilter
 import com.cycoel.gymtracker.domain.analytics.AnalyticsDateRangePreset
 import com.cycoel.gymtracker.domain.analytics.ExerciseProgressMetric
@@ -134,7 +135,30 @@ class LocalizationPolishAndValidationTest {
         assertEquals("Umum", AnalyticsTab.OVERALL.displayLabel(AppLanguage.INDONESIAN))
         assertEquals("Overall", AnalyticsTab.OVERALL.displayLabel(AppLanguage.ENGLISH))
         assertEquals("Beban", ExerciseProgressMetric.WEIGHT.displayLabel(AppLanguage.INDONESIAN))
-        assertEquals("3b", AnalyticsDateRangePreset.M3.shortLabel(AppLanguage.INDONESIAN))
+        assertEquals("3 Bulan", AnalyticsDateRangePreset.M3.shortLabel(AppLanguage.INDONESIAN))
+        assertEquals("3 Months", AnalyticsDateRangePreset.M3.shortLabel(AppLanguage.ENGLISH))
+        assertEquals("7 Hari", AnalyticsDateRangePreset.D7.shortLabel(AppLanguage.INDONESIAN))
         assertEquals("3 bulan", AnalyticsDateFilter(AnalyticsDateRangePreset.M3).rangeSubtitle(AppLanguage.INDONESIAN))
+    }
+
+    @Test
+    fun exerciseNameModifiers_appendReplaceAndToggleCleanly() {
+        val withMiddle = ExerciseNameModifiers.toggleTag("Pec Dec Fly", "Middle")
+        assertEquals("Pec Dec Fly (Middle)", withMiddle)
+        assertEquals(setOf("Middle"), ExerciseNameModifiers.activeTagsIn(withMiddle))
+
+        // Replacing within the same mutually exclusive group (Middle -> Upper)
+        val withUpper = ExerciseNameModifiers.toggleTag(withMiddle, "Upper")
+        assertEquals("Pec Dec Fly (Upper)", withUpper)
+
+        // Adding an orthogonal equipment tag keeps both
+        val withMachine = ExerciseNameModifiers.toggleTag(withUpper, "Machine")
+        assertEquals("Pec Dec Fly (Upper, Machine)", withMachine)
+        assertEquals(setOf("Upper", "Machine"), ExerciseNameModifiers.activeTagsIn(withMachine))
+
+        // Tapping an active tag removes it cleanly
+        val removedUpper = ExerciseNameModifiers.toggleTag(withMachine, "Upper")
+        assertEquals("Pec Dec Fly (Machine)", removedUpper)
+        assertEquals("Pec Dec Fly", ExerciseNameModifiers.toggleTag(removedUpper, "Machine"))
     }
 }

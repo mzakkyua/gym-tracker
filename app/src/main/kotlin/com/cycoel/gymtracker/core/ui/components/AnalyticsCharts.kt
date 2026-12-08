@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
@@ -48,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.cycoel.gymtracker.core.i18n.tr
 import com.cycoel.gymtracker.core.ui.theme.tabularNumerals
 import kotlin.math.abs
@@ -84,6 +87,9 @@ fun SessionLineChartCard(
     emptyMessage: String,
     onOpenPointDetail: (String) -> Unit,
     modifier: Modifier = Modifier,
+    yAxisMaxLabel: String? = null,
+    yAxisMinLabel: String? = null,
+    trendSummary: String? = null,
 ) {
     var selectedIndex by remember(points) { mutableIntStateOf((points.size - 1).coerceAtLeast(0)) }
     val haptic = LocalHapticFeedback.current
@@ -137,11 +143,27 @@ fun SessionLineChartCard(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Interactive dark callout pill matching Figma Screen 5 (`85 kg · 17 Nov >`)
+                // Trend summary (left) + Interactive dark callout pill (right)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (!trendSummary.isNullOrBlank()) {
+                        Text(
+                            text = trendSummary,
+                            style = MaterialTheme.typography.labelMedium.tabularNumerals(),
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp),
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                     Surface(
                         modifier = Modifier.clickable { onOpenPointDetail(selectedPoint.id) },
                         shape = RoundedCornerShape(8.dp),
@@ -181,151 +203,195 @@ fun SessionLineChartCard(
                     "Grafik $title dengan ${points.size} sesi. Dipilih: ${selectedPoint.valueLabel} pada ${selectedPoint.dateLabel}.",
                     "$title chart with ${points.size} sessions. Selected: ${selectedPoint.valueLabel} on ${selectedPoint.dateLabel}.",
                 )
+                val showYAxis = points.size >= 2 &&
+                    !yAxisMaxLabel.isNullOrBlank() &&
+                    !yAxisMinLabel.isNullOrBlank() &&
+                    yAxisMaxLabel != yAxisMinLabel
 
-                Spacer(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(152.dp)
-                        .semantics {
-                            contentDescription = chartContentDesc
-                        }
-                        .pointerInput(points, haptic) {
-                            detectTapGestures { tapOffset ->
-                                if (points.isEmpty()) return@detectTapGestures
-                                val hPad = 14.dp.toPx()
-                                val usableW = (size.width - hPad * 2f).coerceAtLeast(1f)
-                                val nearestIdx = if (points.size == 1) {
-                                    0
-                                } else {
-                                    points.indices.minByOrNull { idx ->
-                                        val px = hPad + (idx.toFloat() / (points.size - 1)) * usableW
-                                        abs(tapOffset.x - px)
-                                    } ?: 0
-                                }
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                if (nearestIdx == selectedIndex) {
-                                    onOpenPointDetail(points[nearestIdx].id)
-                                } else {
-                                    selectedIndex = nearestIdx
-                                }
-                            }
-                        }
-                        .drawWithCache {
-                            val hPad = 14.dp.toPx()
-                            val vPadTop = 12.dp.toPx()
-                            val vPadBottom = 14.dp.toPx()
-                            val usableW = (size.width - hPad * 2f).coerceAtLeast(1f)
-                            val usableH = (size.height - vPadTop - vPadBottom).coerceAtLeast(1f)
-
-                            val minVal = points.minOf { it.numericValue }
-                            val maxVal = points.maxOf { it.numericValue }
-                            val span = (maxVal - minVal).takeIf { it > 0.0001f } ?: 1f
-
-                            val coords = List(points.size) { idx ->
-                                val x = if (points.size == 1) {
-                                    size.width / 2f
-                                } else {
-                                    hPad + (idx.toFloat() / (points.size - 1)) * usableW
-                                }
-                                val normalizedY = if (maxVal - minVal <= 0.0001f) {
-                                    0.5f
-                                } else {
-                                    (points[idx].numericValue - minVal) / span
-                                }
-                                Offset(x, vPadTop + (1f - normalizedY) * usableH)
-                            }
-
-                            val areaPath = if (coords.size >= 2) {
-                                Path().apply {
-                                    moveTo(coords.first().x, size.height - vPadBottom)
-                                    for (i in coords.indices) {
-                                        lineTo(coords[i].x, coords[i].y)
-                                    }
-                                    lineTo(coords.last().x, size.height - vPadBottom)
-                                    close()
-                                }
-                            } else null
-
-                            val linePath = if (coords.size >= 2) {
-                                Path().apply {
-                                    moveTo(coords.first().x, coords.first().y)
-                                    for (i in 1 until coords.size) {
-                                        lineTo(coords[i].x, coords[i].y)
-                                    }
-                                }
-                            } else null
-
-                            val areaBrush = Brush.verticalGradient(
-                                colors = listOf(
-                                    lineColor.copy(alpha = 0.16f),
-                                    lineColor.copy(alpha = 0.0f),
-                                ),
-                                startY = vPadTop,
-                                endY = size.height - vPadBottom,
+                        .height(152.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (showYAxis) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .widthIn(max = 64.dp)
+                                .padding(end = 8.dp, top = 8.dp, bottom = 10.dp),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                            horizontalAlignment = Alignment.End,
+                        ) {
+                            Text(
+                                text = yAxisMaxLabel!!,
+                                style = MaterialTheme.typography.labelSmall.tabularNumerals(),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            val lineStroke = Stroke(
-                                width = 2.5.dp.toPx(),
-                                cap = StrokeCap.Round,
-                                join = StrokeJoin.Round,
+                            Text(
+                                text = yAxisMinLabel!!,
+                                style = MaterialTheme.typography.labelSmall.tabularNumerals(),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            val gridStrokePx = 1.dp.toPx()
-                            val selectedOuterRadius = 9.dp.toPx()
-                            val selectedMidRadius = 5.5.dp.toPx()
-                            val selectedInnerRadius = 4.dp.toPx()
-                            val pointRadius = 3.5.dp.toPx()
+                        }
+                    }
 
-                            onDrawBehind {
-                                for (step in 0..3) {
-                                    val y = vPadTop + (step.toFloat() / 3f) * usableH
-                                    drawLine(
-                                        color = gridColor,
-                                        start = Offset(0f, y),
-                                        end = Offset(size.width, y),
-                                        strokeWidth = gridStrokePx,
-                                    )
-                                }
-
-                                if (areaPath != null && linePath != null) {
-                                    drawPath(path = areaPath, brush = areaBrush)
-                                    drawPath(path = linePath, color = lineColor, style = lineStroke)
-                                }
-
-                                val currentIdx = selectedIndex.coerceIn(0, coords.lastIndex)
-                                for (idx in coords.indices) {
-                                    val center = coords[idx]
-                                    if (idx == currentIdx) {
-                                        drawCircle(
-                                            color = lineColor.copy(alpha = 0.22f),
-                                            radius = selectedOuterRadius,
-                                            center = center,
-                                        )
-                                        drawCircle(
-                                            color = surfaceColor,
-                                            radius = selectedMidRadius,
-                                            center = center,
-                                        )
-                                        drawCircle(
-                                            color = lineColor,
-                                            radius = selectedInnerRadius,
-                                            center = center,
-                                        )
+                    Spacer(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .semantics {
+                                contentDescription = chartContentDesc
+                            }
+                            .pointerInput(points, haptic) {
+                                detectTapGestures { tapOffset ->
+                                    if (points.isEmpty()) return@detectTapGestures
+                                    val hPad = 14.dp.toPx()
+                                    val usableW = (size.width - hPad * 2f).coerceAtLeast(1f)
+                                    val nearestIdx = if (points.size == 1) {
+                                        0
                                     } else {
-                                        drawCircle(
-                                            color = lineColor,
-                                            radius = pointRadius,
-                                            center = center,
-                                        )
+                                        points.indices.minByOrNull { idx ->
+                                            val px = hPad + (idx.toFloat() / (points.size - 1)) * usableW
+                                            abs(tapOffset.x - px)
+                                        } ?: 0
+                                    }
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    if (nearestIdx == selectedIndex) {
+                                        onOpenPointDetail(points[nearestIdx].id)
+                                    } else {
+                                        selectedIndex = nearestIdx
                                     }
                                 }
                             }
-                        },
-                )
+                            .drawWithCache {
+                                val hPad = 14.dp.toPx()
+                                val vPadTop = 14.dp.toPx()
+                                val vPadBottom = 18.dp.toPx()
+                                val usableW = (size.width - hPad * 2f).coerceAtLeast(1f)
+                                val usableH = (size.height - vPadTop - vPadBottom).coerceAtLeast(1f)
+
+                                val rawMin = points.minOf { it.numericValue }
+                                val rawMax = points.maxOf { it.numericValue }
+                                val rawSpan = rawMax - rawMin
+                                // Pad Y range subtly so the lowest point does not falsely look like 0
+                                val padVal = if (rawSpan > 0.0001f) rawSpan * 0.14f else 0f
+                                val minVal = rawMin - padVal
+                                val maxVal = rawMax + padVal
+                                val span = (maxVal - minVal).takeIf { it > 0.0001f } ?: 1f
+
+                                val coords = List(points.size) { idx ->
+                                    val x = if (points.size == 1) {
+                                        size.width / 2f
+                                    } else {
+                                        hPad + (idx.toFloat() / (points.size - 1)) * usableW
+                                    }
+                                    val normalizedY = if (rawSpan <= 0.0001f) {
+                                        0.5f
+                                    } else {
+                                        (points[idx].numericValue - minVal) / span
+                                    }
+                                    Offset(x, vPadTop + (1f - normalizedY) * usableH)
+                                }
+
+                                val areaPath = if (coords.size >= 2) {
+                                    Path().apply {
+                                        moveTo(coords.first().x, size.height - vPadBottom)
+                                        for (i in coords.indices) {
+                                            lineTo(coords[i].x, coords[i].y)
+                                        }
+                                        lineTo(coords.last().x, size.height - vPadBottom)
+                                        close()
+                                    }
+                                } else null
+
+                                val linePath = if (coords.size >= 2) {
+                                    Path().apply {
+                                        moveTo(coords.first().x, coords.first().y)
+                                        for (i in 1 until coords.size) {
+                                            lineTo(coords[i].x, coords[i].y)
+                                        }
+                                    }
+                                } else null
+
+                                val areaBrush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        lineColor.copy(alpha = 0.16f),
+                                        lineColor.copy(alpha = 0.0f),
+                                    ),
+                                    startY = vPadTop,
+                                    endY = size.height - vPadBottom,
+                                )
+                                val lineStroke = Stroke(
+                                    width = 2.5.dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round,
+                                )
+                                val gridStrokePx = 1.dp.toPx()
+                                val selectedOuterRadius = 9.dp.toPx()
+                                val selectedMidRadius = 5.5.dp.toPx()
+                                val selectedInnerRadius = 4.dp.toPx()
+                                val pointRadius = 3.5.dp.toPx()
+
+                                onDrawBehind {
+                                    for (step in 0..3) {
+                                        val y = vPadTop + (step.toFloat() / 3f) * usableH
+                                        drawLine(
+                                            color = gridColor,
+                                            start = Offset(0f, y),
+                                            end = Offset(size.width, y),
+                                            strokeWidth = gridStrokePx,
+                                        )
+                                    }
+
+                                    if (areaPath != null && linePath != null) {
+                                        drawPath(path = areaPath, brush = areaBrush)
+                                        drawPath(path = linePath, color = lineColor, style = lineStroke)
+                                    }
+
+                                    val currentIdx = selectedIndex.coerceIn(0, coords.lastIndex)
+                                    for (idx in coords.indices) {
+                                        val center = coords[idx]
+                                        if (idx == currentIdx) {
+                                            drawCircle(
+                                                color = lineColor.copy(alpha = 0.22f),
+                                                radius = selectedOuterRadius,
+                                                center = center,
+                                            )
+                                            drawCircle(
+                                                color = surfaceColor,
+                                                radius = selectedMidRadius,
+                                                center = center,
+                                            )
+                                            drawCircle(
+                                                color = lineColor,
+                                                radius = selectedInnerRadius,
+                                                center = center,
+                                            )
+                                        } else {
+                                            drawCircle(
+                                                color = lineColor,
+                                                radius = pointRadius,
+                                                center = center,
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(6.dp))
 
                 // X-axis date labels (start, middle, end) matching Figma Screen 5
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = if (showYAxis) 64.dp else 0.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     when (points.size) {
@@ -369,6 +435,23 @@ fun SessionLineChartCard(
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (points.size == 1) {
+                        tr(
+                            "1 sesi tercatat — tambah sesi berikutnya untuk melihat grafik tren.",
+                            "1 session logged — complete another session to see the trend line.",
+                        )
+                    } else {
+                        tr(
+                            "Ketuk titik grafik atau label di atas untuk membuka detail sesi.",
+                            "Tap a chart point or badge above to open workout details.",
+                        )
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -385,6 +468,7 @@ fun AnalyticsBarChartCard(
     emptyMessage: String,
     onItemClick: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
+    footerHint: String? = null,
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -488,13 +572,22 @@ fun AnalyticsBarChartCard(
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = item.axisLabel,
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 13.sp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
+                }
+                if (!footerHint.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = footerHint,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }

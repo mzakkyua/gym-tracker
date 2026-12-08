@@ -92,6 +92,9 @@ data class AnalyticsUiState(
     val selectedMetric: ExerciseProgressMetric = ExerciseProgressMetric.WEIGHT,
     val progressChartTitle: String = "",
     val progressPoints: List<LineChartPoint> = emptyList(),
+    val progressYAxisMax: String? = null,
+    val progressYAxisMin: String? = null,
+    val progressTrendSummary: String? = null,
     val previousSessionComparison: ComparisonStatUi = ComparisonStatUi("—", "No prior session", null),
     val bestInRangeComparison: ComparisonStatUi = ComparisonStatUi("—", "No data in range", null),
 
@@ -102,6 +105,9 @@ data class AnalyticsUiState(
     val volumeHighestSessionSubtitle: String = "No eligible sessions",
     val volumeHighestSessionId: String? = null,
     val volumeSessionPoints: List<LineChartPoint> = emptyList(),
+    val volumeYAxisMax: String? = null,
+    val volumeYAxisMin: String? = null,
+    val volumeTrendSummary: String? = null,
     val volumeExerciseBreakdown: List<ExerciseVolumeRankUi> = emptyList(),
 
     // Personal Records tab
@@ -117,11 +123,11 @@ fun AnalyticsTab.displayLabel(language: AppLanguage = AppLanguage.ENGLISH): Stri
 }
 
 fun AnalyticsDateRangePreset.shortLabel(language: AppLanguage = AppLanguage.ENGLISH): String = when (this) {
-    AnalyticsDateRangePreset.D7 -> AppLocaleManager.pick(language, "7h", "7d")
-    AnalyticsDateRangePreset.D30 -> AppLocaleManager.pick(language, "30h", "30d")
-    AnalyticsDateRangePreset.M3 -> AppLocaleManager.pick(language, "3b", "3m")
-    AnalyticsDateRangePreset.M6 -> AppLocaleManager.pick(language, "6b", "6m")
-    AnalyticsDateRangePreset.Y1 -> AppLocaleManager.pick(language, "1t", "1y")
+    AnalyticsDateRangePreset.D7 -> AppLocaleManager.pick(language, "7 Hari", "7 Days")
+    AnalyticsDateRangePreset.D30 -> AppLocaleManager.pick(language, "30 Hari", "30 Days")
+    AnalyticsDateRangePreset.M3 -> AppLocaleManager.pick(language, "3 Bulan", "3 Months")
+    AnalyticsDateRangePreset.M6 -> AppLocaleManager.pick(language, "6 Bulan", "6 Months")
+    AnalyticsDateRangePreset.Y1 -> AppLocaleManager.pick(language, "1 Tahun", "1 Year")
     AnalyticsDateRangePreset.ALL_TIME -> AppLocaleManager.pick(language, "Semua", "All")
     AnalyticsDateRangePreset.CUSTOM -> AppLocaleManager.pick(language, "Kustom", "Custom")
 }

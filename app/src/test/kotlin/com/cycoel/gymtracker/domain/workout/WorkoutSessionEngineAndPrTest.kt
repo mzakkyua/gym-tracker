@@ -283,7 +283,7 @@ class WorkoutSessionEngineAndPrTest {
             reps = 6, updateReps = true, nowEpochMs = 5_000L,
         ) as EngineResult.Success).value // intentionally NOT marked completed!
 
-        draft = (WorkoutSessionEngine.addSet(draft, benchExId, 6_000L, idGen) as EngineResult.Success).value
+        draft = (WorkoutSessionEngine.addSet(draft, benchExId, 6_000L, idGen, copyPreviousValues = false) as EngineResult.Success).value
         val benchSet3 = draft.exercises[0].sets[2].id
         draft = (WorkoutSessionEngine.updateSet(
             draft, benchExId, benchSet3,
@@ -345,5 +345,53 @@ class WorkoutSessionEngineAndPrTest {
         assertFalse(prEval.newRecords.any { it.exerciseId == "ex_dips" && it.recordType == PersonalRecordType.MAX_WEIGHT })
         assertFalse(prEval.newRecords.any { it.exerciseId == "ex_dips" && it.recordType == PersonalRecordType.MAX_VOLUME })
         assertNotNull(prEval.updatedProjections.firstOrNull { it.exerciseId == "ex_bench" && it.recordType == PersonalRecordType.MAX_VOLUME })
+    }
+
+    @Test
+    fun addSet_copiesPreviousValues_andBuildFinalSessionRespectsIncludeUncompletedFlag() {
+        val idGen = SeqIdGen()
+        var draft = (WorkoutSessionEngine.startSessionFromPlan(
+            plan = samplePlan(),
+            defaultRestDurationSeconds = 180,
+            nowEpochMs = 1_000L,
+            zoneId = ZoneId.of("UTC"),
+            idGenerator = idGen,
+        ) as EngineResult.Success).value
+
+        val benchExId = draft.exercises[0].id
+        val benchSet1 = draft.exercises[0].sets[0].id
+        draft = (WorkoutSessionEngine.updateSet(
+            draft, benchExId, benchSet1,
+            weightMg = WeightConverter.kgToMg(60.0), updateWeightMg = true,
+            reps = 10, updateReps = true, nowEpochMs = 2_000L,
+        ) as EngineResult.Success).value
+        draft = (WorkoutSessionEngine.toggleCompleteSet(draft, benchExId, benchSet1, 180, 3_000L) as EngineResult.Success).value.first
+
+        // Adding set 2 copies previous weight & reps, leaving isCompleted = false
+        draft = (WorkoutSessionEngine.addSet(draft, benchExId, 4_000L, idGen) as EngineResult.Success).value
+        val benchSet2 = draft.exercises[0].sets[1]
+        assertEquals(WeightConverter.kgToMg(60.0), benchSet2.weightMg)
+        assertEquals(10, benchSet2.reps)
+        assertFalse(benchSet2.isCompleted)
+
+        // Option 2: ignoring unchecked valid sets keeps only the checked set 1
+        val ignoredUnchecked = (WorkoutSessionEngine.buildFinalSession(
+            draft = draft,
+            nowEpochMs = 10_000L,
+            schemaVersion = 1,
+            idGenerator = idGen,
+            includeUncompletedValidSets = false,
+        ) as EngineResult.Success).value
+        assertEquals(1, ignoredUnchecked.exercises[0].sets.size)
+
+        // Including unchecked valid sets keeps both set 1 and set 2
+        val includedUnchecked = (WorkoutSessionEngine.buildFinalSession(
+            draft = draft,
+            nowEpochMs = 10_000L,
+            schemaVersion = 1,
+            idGenerator = idGen,
+            includeUncompletedValidSets = true,
+        ) as EngineResult.Success).value
+        assertEquals(2, includedUnchecked.exercises[0].sets.size)
     }
 }

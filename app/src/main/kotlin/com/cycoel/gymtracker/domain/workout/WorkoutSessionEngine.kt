@@ -155,6 +155,7 @@ object WorkoutSessionEngine {
         draftExerciseId: String,
         nowEpochMs: Long,
         idGenerator: IdGenerator,
+        copyPreviousValues: Boolean = true,
     ): EngineResult<ActiveWorkoutDraft> {
         if (draft.workoutState != WorkoutDraftState.ACTIVE) {
             return EngineResult.Error("Resume workout before editing sets.")
@@ -165,20 +166,50 @@ object WorkoutSessionEngine {
         }
 
         val targetExercise = draft.exercises[targetIndex]
-        val previousMode = targetExercise.sets.lastOrNull()?.bodyweightMode
+        val previousSet = targetExercise.sets.lastOrNull()
+        val previousMode = previousSet?.bodyweightMode
+        val resolvedBodyweightMode = if (targetExercise.exerciseTypeSnapshot == ExerciseType.BODYWEIGHT) {
+            previousMode ?: BodyweightMode.REPS_ONLY
+        } else {
+            null
+        }
+        val copiedWeightMg = if (copyPreviousValues && previousSet != null) {
+            if (targetExercise.exerciseTypeSnapshot == ExerciseType.BODYWEIGHT &&
+                resolvedBodyweightMode == BodyweightMode.REPS_ONLY
+            ) {
+                null
+            } else {
+                previousSet.weightMg
+            }
+        } else {
+            null
+        }
+        val copiedReps = if (copyPreviousValues &&
+            previousSet != null &&
+            targetExercise.exerciseTypeSnapshot != ExerciseType.DURATION
+        ) {
+            previousSet.reps
+        } else {
+            null
+        }
+        val copiedDuration = if (copyPreviousValues &&
+            previousSet != null &&
+            targetExercise.exerciseTypeSnapshot == ExerciseType.DURATION
+        ) {
+            previousSet.durationSeconds
+        } else {
+            null
+        }
+
         val newSet = ActiveDraftSet(
             id = idGenerator.nextId(),
             draftExerciseId = targetExercise.id,
             position = targetExercise.sets.size,
             isCompleted = false,
-            bodyweightMode = if (targetExercise.exerciseTypeSnapshot == ExerciseType.BODYWEIGHT) {
-                previousMode ?: BodyweightMode.REPS_ONLY
-            } else {
-                null
-            },
-            weightMg = null,
-            reps = null,
-            durationSeconds = null,
+            bodyweightMode = resolvedBodyweightMode,
+            weightMg = copiedWeightMg,
+            reps = copiedReps,
+            durationSeconds = copiedDuration,
             createdAtEpochMs = nowEpochMs,
             updatedAtEpochMs = nowEpochMs,
         )
@@ -700,9 +731,15 @@ object WorkoutSessionEngine {
         nowEpochMs: Long,
         schemaVersion: Int,
         idGenerator: IdGenerator,
+        includeUncompletedValidSets: Boolean = true,
     ): EngineResult<WorkoutSession> {
         val evaluation = evaluateForFinish(draft)
-        if (!evaluation.canSave) {
+        val effectiveValidCount = if (includeUncompletedValidSets) {
+            evaluation.totalValidSetCount
+        } else {
+            evaluation.totalValidSetCount - evaluation.autoCompletedValidCount
+        }
+        if (effectiveValidCount <= 0) {
             return EngineResult.Error(
                 "Cannot save a workout without at least one valid set. Add a valid set or discard this draft.",
             )
@@ -719,7 +756,8 @@ object WorkoutSessionEngine {
                 val validSets = draftExercise.sets
                     .sortedBy { it.position }
                     .filter { set ->
-                        SetInputValidator.validate(set, draftExercise.exerciseTypeSnapshot) is SetValidationResult.Valid
+                        (includeUncompletedValidSets || set.isCompleted) &&
+                            SetInputValidator.validate(set, draftExercise.exerciseTypeSnapshot) is SetValidationResult.Valid
                     }
                     .mapIndexed { setIndex, draftSet ->
                         val effectiveMode = if (draftExercise.exerciseTypeSnapshot == ExerciseType.BODYWEIGHT) {

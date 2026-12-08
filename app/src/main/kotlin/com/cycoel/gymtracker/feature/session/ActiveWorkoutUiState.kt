@@ -63,4 +63,5 @@ sealed interface ActiveWorkoutEvent {
     data object NavigateToSummary : ActiveWorkoutEvent
     data object NavigateAfterDiscard : ActiveWorkoutEvent
     data object RequestNotificationPermission : ActiveWorkoutEvent
+    data class FocusSet(val setId: String) : ActiveWorkoutEvent
 }

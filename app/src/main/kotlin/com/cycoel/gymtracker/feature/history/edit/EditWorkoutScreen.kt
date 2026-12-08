@@ -690,75 +690,64 @@ private fun EditableExerciseCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                // Column Headers
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = "#",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.width(20.dp),
-                    )
-                    when (exercise.exerciseType) {
-                        ExerciseType.WEIGHTED -> {
-                            Text(
-                                text = unitHeader,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = "REPS",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.weight(1f),
-                            )
+                // Column Headers (Bodyweight uses its own 2-row labeled layout)
+                if (exercise.exerciseType != ExerciseType.BODYWEIGHT) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "#",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.width(20.dp),
+                        )
+                        when (exercise.exerciseType) {
+                            ExerciseType.WEIGHTED -> {
+                                Text(
+                                    text = unitHeader,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = "REPS",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            ExerciseType.DURATION -> {
+                                Text(
+                                    text = "MM:SS",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = tr("+$unitHeader (OPS)", "+$unitHeader (OPT)"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            ExerciseType.BODYWEIGHT -> Unit
                         }
-                        ExerciseType.BODYWEIGHT -> {
-                            Text(
-                                text = "MODE",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1.3f),
-                            )
-                            Text(
-                                text = "$unitHeader / REPS",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.weight(1.4f),
-                            )
-                        }
-                        ExerciseType.DURATION -> {
-                            Text(
-                                text = "MM:SS",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = tr("+$unitHeader (OPS)", "+$unitHeader (OPT)"),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
+                        Spacer(modifier = Modifier.width(44.dp))
                     }
-                    Spacer(modifier = Modifier.width(44.dp))
                 }
 
                 exercise.sets.forEachIndexed { idx, set ->
                     EditableSetRow(
                         setNumber = idx + 1,
                         exerciseType = exercise.exerciseType,
+                        unitHeader = unitHeader,
                         set = set,
                         onWeightChange = { onWeightChange(set.id, it) },
                         onRepsChange = { onRepsChange(set.id, it) },
@@ -792,6 +781,7 @@ private fun EditableExerciseCard(
 private fun EditableSetRow(
     setNumber: Int,
     exerciseType: ExerciseType,
+    unitHeader: String,
     set: EditableSetRowUi,
     onWeightChange: (String) -> Unit,
     onRepsChange: (String) -> Unit,
@@ -799,6 +789,130 @@ private fun EditableSetRow(
     onBodyweightModeChange: (BodyweightMode) -> Unit,
     onDelete: () -> Unit,
 ) {
+    val appLanguage = LocalAppLanguage.current
+    val rowError = set.weightError ?: set.repsError ?: set.durationError
+
+    if (exerciseType == ExerciseType.BODYWEIGHT) {
+        val mode = set.bodyweightMode ?: BodyweightMode.REPS_ONLY
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "#$setNumber",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.width(24.dp),
+                    )
+                    BodyweightModeSelectorChip(
+                        selected = mode,
+                        onSelect = onBodyweightModeChange,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteOutline,
+                            contentDescription = tr("Hapus set $setNumber", "Delete set $setNumber"),
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                if (mode == BodyweightMode.REPS_ONLY) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = "REPS",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        CompactNumericCell(
+                            value = set.repsText,
+                            placeholder = tr("Jumlah reps", "Reps"),
+                            isError = set.repsError != null,
+                            keyboardType = KeyboardType.Number,
+                            onValueChange = onRepsChange,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                } else {
+                    val weightLabel = if (mode == BodyweightMode.ADDED_WEIGHT) {
+                        tr("TAMBAHAN (+$unitHeader)", "ADDED (+$unitHeader)")
+                    } else {
+                        tr("BANTUAN (-$unitHeader)", "ASSISTED (-$unitHeader)")
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = weightLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            CompactNumericCell(
+                                value = set.weightText,
+                                placeholder = "0",
+                                isError = set.weightError != null,
+                                keyboardType = KeyboardType.Decimal,
+                                onValueChange = onWeightChange,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = "REPS",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            CompactNumericCell(
+                                value = set.repsText,
+                                placeholder = "0",
+                                isError = set.repsError != null,
+                                keyboardType = KeyboardType.Number,
+                                onValueChange = onRepsChange,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+                if (rowError != null) {
+                    Text(
+                        text = AppLocaleManager.localizeDomainError(rowError, appLanguage),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        }
+        return
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -833,42 +947,6 @@ private fun EditableSetRow(
                     )
                 }
 
-                ExerciseType.BODYWEIGHT -> {
-                    val mode = set.bodyweightMode ?: BodyweightMode.REPS_ONLY
-                    BodyweightModeSelectorChip(
-                        selected = mode,
-                        onSelect = onBodyweightModeChange,
-                        modifier = Modifier.weight(1.3f),
-                    )
-                    if (mode == BodyweightMode.REPS_ONLY) {
-                        CompactNumericCell(
-                            value = set.repsText,
-                            placeholder = "Reps",
-                            isError = set.repsError != null,
-                            keyboardType = KeyboardType.Number,
-                            onValueChange = onRepsChange,
-                            modifier = Modifier.weight(1.4f),
-                        )
-                    } else {
-                        CompactNumericCell(
-                            value = set.weightText,
-                            placeholder = if (mode == BodyweightMode.ADDED_WEIGHT) "+wt" else "-wt",
-                            isError = set.weightError != null,
-                            keyboardType = KeyboardType.Decimal,
-                            onValueChange = onWeightChange,
-                            modifier = Modifier.weight(0.75f),
-                        )
-                        CompactNumericCell(
-                            value = set.repsText,
-                            placeholder = "Reps",
-                            isError = set.repsError != null,
-                            keyboardType = KeyboardType.Number,
-                            onValueChange = onRepsChange,
-                            modifier = Modifier.weight(0.65f),
-                        )
-                    }
-                }
-
                 ExerciseType.DURATION -> {
                     CompactNumericCell(
                         value = set.durationText,
@@ -887,6 +965,8 @@ private fun EditableSetRow(
                         modifier = Modifier.weight(1f),
                     )
                 }
+
+                ExerciseType.BODYWEIGHT -> Unit
             }
 
             IconButton(
@@ -902,8 +982,6 @@ private fun EditableSetRow(
             }
         }
 
-        val appLanguage = LocalAppLanguage.current
-        val rowError = set.weightError ?: set.repsError ?: set.durationError
         if (rowError != null) {
             Text(
                 text = AppLocaleManager.localizeDomainError(rowError, appLanguage),
@@ -973,8 +1051,8 @@ private fun BodyweightModeSelectorChip(
     var expanded by remember { mutableStateOf(false) }
     val label = when (selected) {
         BodyweightMode.REPS_ONLY -> tr("Reps Saja", "Reps Only")
-        BodyweightMode.ADDED_WEIGHT -> tr("Beban +", "Added Wt")
-        BodyweightMode.ASSISTED_WEIGHT -> tr("Bantuan -", "Assisted")
+        BodyweightMode.ADDED_WEIGHT -> tr("Beban Tambahan (+)", "Added Weight (+)")
+        BodyweightMode.ASSISTED_WEIGHT -> tr("Beban Bantuan (-)", "Assisted Weight (-)")
     }
 
     Box(modifier = modifier) {
