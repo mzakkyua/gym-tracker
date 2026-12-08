@@ -72,38 +72,41 @@ fun WorkoutScreen(
     onStartPlan: (String) -> Unit,
     onResumeWorkout: () -> Unit,
     onOpenSettings: () -> Unit = {},
-    plansViewModel: PlansViewModel = hiltViewModel(),
-    exercisesViewModel: ExercisesViewModel = hiltViewModel(),
-    categoriesViewModel: CategoriesViewModel = hiltViewModel(),
 ) {
     var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
     val selectedTab = WorkoutMasterDataTab.entries[selectedTabIndex]
 
-    val plansState by plansViewModel.uiState.collectAsStateWithLifecycle()
-    val exercisesState by exercisesViewModel.uiState.collectAsStateWithLifecycle()
-    val categoriesState by categoriesViewModel.uiState.collectAsStateWithLifecycle()
+    // Instantiate and collect ONLY the active sub-tab ViewModel so entering the Workout tab
+    // does not trigger 3 concurrent ViewModel/Room pipelines on frame 1.
+    val plansViewModel: PlansViewModel? = if (selectedTab == WorkoutMasterDataTab.PLANS) hiltViewModel() else null
+    val exercisesViewModel: ExercisesViewModel? = if (selectedTab == WorkoutMasterDataTab.EXERCISES) hiltViewModel() else null
+    val categoriesViewModel: CategoriesViewModel? = if (selectedTab == WorkoutMasterDataTab.CATEGORIES) hiltViewModel() else null
+
+    val plansState = plansViewModel?.uiState?.collectAsStateWithLifecycle()?.value
+    val exercisesState = exercisesViewModel?.uiState?.collectAsStateWithLifecycle()?.value
+    val categoriesState = categoriesViewModel?.uiState?.collectAsStateWithLifecycle()?.value
 
     val snackbarHostState = remember { SnackbarHostState() }
     val appLanguage = LocalAppLanguage.current
     val haptic = LocalHapticFeedback.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
-    LaunchedEffect(plansState.userMessage, plansState.errorMessage, appLanguage) {
-        val message = plansState.errorMessage ?: plansState.userMessage ?: return@LaunchedEffect
+    LaunchedEffect(plansState?.userMessage, plansState?.errorMessage, appLanguage) {
+        val message = plansState?.errorMessage ?: plansState?.userMessage ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(AppLocaleManager.localizeDomainError(message, appLanguage))
-        plansViewModel.onConsumeMessages()
+        plansViewModel?.onConsumeMessages()
     }
 
-    LaunchedEffect(exercisesState.userMessage, exercisesState.errorMessage, appLanguage) {
-        val message = exercisesState.errorMessage ?: exercisesState.userMessage ?: return@LaunchedEffect
+    LaunchedEffect(exercisesState?.userMessage, exercisesState?.errorMessage, appLanguage) {
+        val message = exercisesState?.errorMessage ?: exercisesState?.userMessage ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(AppLocaleManager.localizeDomainError(message, appLanguage))
-        exercisesViewModel.onConsumeMessages()
+        exercisesViewModel?.onConsumeMessages()
     }
 
-    LaunchedEffect(categoriesState.userMessage, categoriesState.errorMessage, appLanguage) {
-        val message = categoriesState.errorMessage ?: categoriesState.userMessage ?: return@LaunchedEffect
+    LaunchedEffect(categoriesState?.userMessage, categoriesState?.errorMessage, appLanguage) {
+        val message = categoriesState?.errorMessage ?: categoriesState?.userMessage ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(AppLocaleManager.localizeDomainError(message, appLanguage))
-        categoriesViewModel.onConsumeMessages()
+        categoriesViewModel?.onConsumeMessages()
     }
 
     Scaffold(
@@ -122,9 +125,9 @@ fun WorkoutScreen(
                     )
                 },
                 actions = {
-                    if (selectedTab == WorkoutMasterDataTab.EXERCISES) {
+                    if (selectedTab == WorkoutMasterDataTab.EXERCISES && exercisesState != null) {
                         val isList = exercisesState.viewMode == ListViewMode.LIST
-                        IconButton(onClick = exercisesViewModel::onToggleViewMode) {
+                        IconButton(onClick = { exercisesViewModel?.onToggleViewMode() }) {
                             Icon(
                                 imageVector = if (isList) {
                                     Icons.Default.GridView
@@ -155,7 +158,7 @@ fun WorkoutScreen(
         floatingActionButton = {
             when (selectedTab) {
                 WorkoutMasterDataTab.PLANS -> {
-                    if (!plansState.isLoading && !plansState.isEmpty) {
+                    if (plansState != null && !plansState.isLoading && !plansState.isEmpty) {
                         val addPlanDesc = tr("Tambah Plan", "Add Plan")
                         ExtendedFloatingActionButton(
                             onClick = onCreatePlan,
@@ -169,10 +172,10 @@ fun WorkoutScreen(
                     }
                 }
                 WorkoutMasterDataTab.EXERCISES -> {
-                    if (!exercisesState.isLoading && exercisesState.totalExerciseCount > 0) {
+                    if (exercisesState != null && !exercisesState.isLoading && exercisesState.totalExerciseCount > 0) {
                         val addExDesc = tr("Tambah Exercise", "Add Exercise")
                         ExtendedFloatingActionButton(
-                            onClick = exercisesViewModel::onOpenCreateEditor,
+                            onClick = { exercisesViewModel?.onOpenCreateEditor() },
                             modifier = Modifier.semantics { contentDescription = addExDesc },
                             shape = MaterialTheme.shapes.large,
                             containerColor = MaterialTheme.colorScheme.primary,
@@ -183,10 +186,10 @@ fun WorkoutScreen(
                     }
                 }
                 WorkoutMasterDataTab.CATEGORIES -> {
-                    if (!categoriesState.isLoading && categoriesState.items.isNotEmpty()) {
+                    if (categoriesState != null && !categoriesState.isLoading && categoriesState.items.isNotEmpty()) {
                         val addCatDesc = tr("Tambah Category", "Add Category")
                         ExtendedFloatingActionButton(
-                            onClick = categoriesViewModel::onOpenCreateEditor,
+                            onClick = { categoriesViewModel?.onOpenCreateEditor() },
                             modifier = Modifier.semantics { contentDescription = addCatDesc },
                             shape = MaterialTheme.shapes.large,
                             containerColor = MaterialTheme.colorScheme.primary,
@@ -239,63 +242,72 @@ fun WorkoutScreen(
 
             when (selectedTab) {
                 WorkoutMasterDataTab.PLANS -> {
-                    PlansTabContent(
-                        uiState = plansState,
-                        activeDraftPlanName = if (sessionState.hasDraft) sessionState.draftPlanName else null,
-                        onCreatePlan = onCreatePlan,
-                        onEditPlan = onEditPlan,
-                        onStartPlan = onStartPlan,
-                        onResumeWorkout = onResumeWorkout,
-                        onArchivePlan = plansViewModel::onArchivePlan,
-                        onRestorePlan = plansViewModel::onRestorePlan,
-                        onRequestDeletePlan = plansViewModel::onRequestDeletePlan,
-                        onDismissDeletePlan = plansViewModel::onDismissDeletePlan,
-                        onConfirmDeletePlan = plansViewModel::onConfirmDeletePlan,
-                        modifier = Modifier.weight(1f),
-                    )
+                    val vm = plansViewModel
+                    if (plansState != null && vm != null) {
+                        PlansTabContent(
+                            uiState = plansState,
+                            activeDraftPlanName = if (sessionState.hasDraft) sessionState.draftPlanName else null,
+                            onCreatePlan = onCreatePlan,
+                            onEditPlan = onEditPlan,
+                            onStartPlan = onStartPlan,
+                            onResumeWorkout = onResumeWorkout,
+                            onArchivePlan = vm::onArchivePlan,
+                            onRestorePlan = vm::onRestorePlan,
+                            onRequestDeletePlan = vm::onRequestDeletePlan,
+                            onDismissDeletePlan = vm::onDismissDeletePlan,
+                            onConfirmDeletePlan = vm::onConfirmDeletePlan,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
                 WorkoutMasterDataTab.EXERCISES -> {
-                    ExercisesTabContent(
-                        uiState = exercisesState,
-                        onQueryChange = exercisesViewModel::onQueryChange,
-                        onToggleTypeFilter = exercisesViewModel::onToggleTypeFilter,
-                        onToggleCategoryFilter = exercisesViewModel::onToggleCategoryFilter,
-                        onToggleIncludeArchived = exercisesViewModel::onToggleIncludeArchived,
-                        onClearFilters = exercisesViewModel::onClearFilters,
-                        onOpenCreateEditor = exercisesViewModel::onOpenCreateEditor,
-                        onOpenEditEditor = exercisesViewModel::onOpenEditEditor,
-                        onDismissEditor = exercisesViewModel::onDismissEditor,
-                        onEditorNameChange = exercisesViewModel::onEditorNameChange,
-                        onEditorTypeChange = exercisesViewModel::onEditorTypeChange,
-                        onEditorToggleCategory = exercisesViewModel::onEditorToggleCategory,
-                        onOpenInlineCategoryDialog = exercisesViewModel::onOpenInlineCategoryDialog,
-                        onDismissInlineCategoryDialog = exercisesViewModel::onDismissInlineCategoryDialog,
-                        onInlineCategoryNameChange = exercisesViewModel::onInlineCategoryNameChange,
-                        onConfirmInlineCategory = exercisesViewModel::onConfirmInlineCategory,
-                        onSaveEditor = exercisesViewModel::onSaveEditor,
-                        onArchiveExercise = exercisesViewModel::onArchiveExercise,
-                        onRestoreExercise = exercisesViewModel::onRestoreExercise,
-                        onRequestDeleteExercise = exercisesViewModel::onRequestDeleteExercise,
-                        onDismissDeleteExercise = exercisesViewModel::onDismissDeleteExercise,
-                        onConfirmDeleteExercise = exercisesViewModel::onConfirmDeleteExercise,
-                        modifier = Modifier.weight(1f),
-                    )
+                    val vm = exercisesViewModel
+                    if (exercisesState != null && vm != null) {
+                        ExercisesTabContent(
+                            uiState = exercisesState,
+                            onQueryChange = vm::onQueryChange,
+                            onToggleTypeFilter = vm::onToggleTypeFilter,
+                            onToggleCategoryFilter = vm::onToggleCategoryFilter,
+                            onToggleIncludeArchived = vm::onToggleIncludeArchived,
+                            onClearFilters = vm::onClearFilters,
+                            onOpenCreateEditor = vm::onOpenCreateEditor,
+                            onOpenEditEditor = vm::onOpenEditEditor,
+                            onDismissEditor = vm::onDismissEditor,
+                            onEditorNameChange = vm::onEditorNameChange,
+                            onEditorTypeChange = vm::onEditorTypeChange,
+                            onEditorToggleCategory = vm::onEditorToggleCategory,
+                            onOpenInlineCategoryDialog = vm::onOpenInlineCategoryDialog,
+                            onDismissInlineCategoryDialog = vm::onDismissInlineCategoryDialog,
+                            onInlineCategoryNameChange = vm::onInlineCategoryNameChange,
+                            onConfirmInlineCategory = vm::onConfirmInlineCategory,
+                            onSaveEditor = vm::onSaveEditor,
+                            onArchiveExercise = vm::onArchiveExercise,
+                            onRestoreExercise = vm::onRestoreExercise,
+                            onRequestDeleteExercise = vm::onRequestDeleteExercise,
+                            onDismissDeleteExercise = vm::onDismissDeleteExercise,
+                            onConfirmDeleteExercise = vm::onConfirmDeleteExercise,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
                 WorkoutMasterDataTab.CATEGORIES -> {
-                    CategoriesTabContent(
-                        uiState = categoriesState,
-                        onSortModeChange = categoriesViewModel::onSortModeChange,
-                        onOpenCreateEditor = categoriesViewModel::onOpenCreateEditor,
-                        onOpenRenameEditor = categoriesViewModel::onOpenRenameEditor,
-                        onDismissEditor = categoriesViewModel::onDismissEditor,
-                        onEditorNameChange = categoriesViewModel::onEditorNameChange,
-                        onSaveEditor = categoriesViewModel::onSaveEditor,
-                        onMoveCategory = categoriesViewModel::onMoveCategory,
-                        onRequestDeleteCategory = categoriesViewModel::onRequestDeleteCategory,
-                        onDismissDeleteCategory = categoriesViewModel::onDismissDeleteCategory,
-                        onConfirmDeleteCategory = categoriesViewModel::onConfirmDeleteCategory,
-                        modifier = Modifier.weight(1f),
-                    )
+                    val vm = categoriesViewModel
+                    if (categoriesState != null && vm != null) {
+                        CategoriesTabContent(
+                            uiState = categoriesState,
+                            onSortModeChange = vm::onSortModeChange,
+                            onOpenCreateEditor = vm::onOpenCreateEditor,
+                            onOpenRenameEditor = vm::onOpenRenameEditor,
+                            onDismissEditor = vm::onDismissEditor,
+                            onEditorNameChange = vm::onEditorNameChange,
+                            onSaveEditor = vm::onSaveEditor,
+                            onMoveCategory = vm::onMoveCategory,
+                            onRequestDeleteCategory = vm::onRequestDeleteCategory,
+                            onDismissDeleteCategory = vm::onDismissDeleteCategory,
+                            onConfirmDeleteCategory = vm::onConfirmDeleteCategory,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }

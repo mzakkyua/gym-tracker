@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import com.cycoel.gymtracker.domain.model.AppLanguage
+import com.cycoel.gymtracker.domain.model.UserPreferences
 import com.cycoel.gymtracker.domain.timer.RestTimerScheduleMode
 import com.cycoel.gymtracker.domain.timer.RestTimerScheduler
 import com.cycoel.gymtracker.platform.notification.RestTimerNotificationHelper
@@ -72,6 +74,34 @@ class AlarmManagerRestTimerScheduler @Inject constructor(
         RestTimerNotificationHelper.cancelNotification(context)
     }
 
+    override fun showOngoingNotification(
+        dueAtEpochMs: Long,
+        planName: String,
+        language: AppLanguage,
+    ) {
+        RestTimerNotificationHelper.showOngoingRestTimerNotification(
+            context = context,
+            dueAtEpochMs = dueAtEpochMs,
+            planName = planName,
+            language = language,
+        )
+    }
+
+    override fun cancelOngoingNotification() {
+        RestTimerNotificationHelper.cancelOngoingNotification(context)
+    }
+
+    override fun notifyTimerFinished(
+        planName: String,
+        preferences: UserPreferences,
+    ) {
+        RestTimerNotificationHelper.showRestTimerFinishedNotification(
+            context = context,
+            planName = planName,
+            preferences = preferences,
+        )
+    }
+
     private fun buildAlarmPendingIntent(extraFlags: Int): PendingIntent? {
         val intent = Intent(context, RestTimerAlarmReceiver::class.java).apply {
             action = ACTION_REST_TIMER_EXPIRED
@@ -87,6 +117,7 @@ class AlarmManagerRestTimerScheduler @Inject constructor(
     companion object {
         private const val TAG = "RestTimerScheduler"
         const val ACTION_REST_TIMER_EXPIRED = "com.cycoel.gymtracker.action.REST_TIMER_EXPIRED"
+        const val ACTION_REST_TIMER_SKIP = "com.cycoel.gymtracker.action.REST_TIMER_SKIP"
         private const val REQUEST_CODE_REST_TIMER = 3101
     }
 }

@@ -2,6 +2,8 @@ package com.cycoel.gymtracker.feature.history
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cycoel.gymtracker.core.common.DispatcherProvider
+import com.cycoel.gymtracker.core.common.flowOnIfNotNull
 import com.cycoel.gymtracker.core.i18n.AppLocaleManager
 import com.cycoel.gymtracker.domain.history.HistoryDateTimeValidator
 import com.cycoel.gymtracker.domain.history.HistoryFilterCriteria
@@ -20,6 +22,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,12 +32,41 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class HistoryViewModel @Inject constructor(
+class HistoryViewModel private constructor(
     workoutSessionRepository: WorkoutSessionRepository,
     exerciseRepository: ExerciseRepository,
     private val preferencesRepository: PreferencesRepository,
     private val deletionCoordinator: PendingSessionDeletionCoordinator,
+    computeDispatcher: CoroutineDispatcher?,
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        workoutSessionRepository: WorkoutSessionRepository,
+        exerciseRepository: ExerciseRepository,
+        preferencesRepository: PreferencesRepository,
+        deletionCoordinator: PendingSessionDeletionCoordinator,
+        dispatchers: DispatcherProvider,
+    ) : this(
+        workoutSessionRepository = workoutSessionRepository,
+        exerciseRepository = exerciseRepository,
+        preferencesRepository = preferencesRepository,
+        deletionCoordinator = deletionCoordinator,
+        computeDispatcher = dispatchers.default,
+    )
+
+    constructor(
+        workoutSessionRepository: WorkoutSessionRepository,
+        exerciseRepository: ExerciseRepository,
+        preferencesRepository: PreferencesRepository,
+        deletionCoordinator: PendingSessionDeletionCoordinator,
+    ) : this(
+        workoutSessionRepository = workoutSessionRepository,
+        exerciseRepository = exerciseRepository,
+        preferencesRepository = preferencesRepository,
+        deletionCoordinator = deletionCoordinator,
+        computeDispatcher = null,
+    )
 
     private val criteriaFlow = MutableStateFlow(HistoryFilterCriteria())
     private val dialogStateFlow = MutableStateFlow(DialogFlags())
@@ -114,7 +146,7 @@ class HistoryViewModel @Inject constructor(
             showExerciseFilterDialog = dialogs.showExerciseFilterDialog,
             showSortDialog = dialogs.showSortDialog,
         )
-    }.stateIn(
+    }.flowOnIfNotNull(computeDispatcher).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = HistoryUiState(isLoading = true),

@@ -2,6 +2,8 @@ package com.cycoel.gymtracker.feature.exercises
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cycoel.gymtracker.core.common.DispatcherProvider
+import com.cycoel.gymtracker.core.common.flowOnIfNotNull
 import com.cycoel.gymtracker.core.validation.NameNormalizer
 import com.cycoel.gymtracker.domain.masterdata.ExerciseFilter
 import com.cycoel.gymtracker.domain.masterdata.ExerciseFilterCriteria
@@ -15,6 +17,7 @@ import com.cycoel.gymtracker.domain.repository.ExerciseRepository
 import com.cycoel.gymtracker.domain.repository.PreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,11 +28,36 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class ExercisesViewModel @Inject constructor(
+class ExercisesViewModel private constructor(
     private val exerciseRepository: ExerciseRepository,
     private val categoryRepository: CategoryRepository,
     private val preferencesRepository: PreferencesRepository,
+    computeDispatcher: CoroutineDispatcher?,
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        exerciseRepository: ExerciseRepository,
+        categoryRepository: CategoryRepository,
+        preferencesRepository: PreferencesRepository,
+        dispatchers: DispatcherProvider,
+    ) : this(
+        exerciseRepository = exerciseRepository,
+        categoryRepository = categoryRepository,
+        preferencesRepository = preferencesRepository,
+        computeDispatcher = dispatchers.default,
+    )
+
+    constructor(
+        exerciseRepository: ExerciseRepository,
+        categoryRepository: CategoryRepository,
+        preferencesRepository: PreferencesRepository,
+    ) : this(
+        exerciseRepository = exerciseRepository,
+        categoryRepository = categoryRepository,
+        preferencesRepository = preferencesRepository,
+        computeDispatcher = null,
+    )
 
     private val filterFlow = MutableStateFlow(ExerciseFilterCriteria())
     private val editorFlow = MutableStateFlow<ExerciseEditorState?>(null)
@@ -92,7 +120,7 @@ class ExercisesViewModel @Inject constructor(
                 errorMessage = throwable.message ?: "Failed to load exercises.",
             ),
         )
-    }.stateIn(
+    }.flowOnIfNotNull(computeDispatcher).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = ExercisesUiState(isLoading = true),

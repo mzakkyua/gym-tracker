@@ -2,6 +2,8 @@ package com.cycoel.gymtracker.feature.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cycoel.gymtracker.core.common.DispatcherProvider
+import com.cycoel.gymtracker.core.common.flowOnIfNotNull
 import com.cycoel.gymtracker.core.i18n.AppLocaleManager
 import com.cycoel.gymtracker.core.time.ClockProvider
 import com.cycoel.gymtracker.domain.analytics.DashboardAggregator
@@ -16,6 +18,7 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,12 +26,41 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 @HiltViewModel
-class DashboardViewModel @Inject constructor(
+class DashboardViewModel private constructor(
     workoutSessionRepository: WorkoutSessionRepository,
     preferencesRepository: PreferencesRepository,
     deletionCoordinator: PendingSessionDeletionCoordinator,
     private val clockProvider: ClockProvider,
+    computeDispatcher: CoroutineDispatcher?,
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        workoutSessionRepository: WorkoutSessionRepository,
+        preferencesRepository: PreferencesRepository,
+        deletionCoordinator: PendingSessionDeletionCoordinator,
+        clockProvider: ClockProvider,
+        dispatchers: DispatcherProvider,
+    ) : this(
+        workoutSessionRepository = workoutSessionRepository,
+        preferencesRepository = preferencesRepository,
+        deletionCoordinator = deletionCoordinator,
+        clockProvider = clockProvider,
+        computeDispatcher = dispatchers.default,
+    )
+
+    constructor(
+        workoutSessionRepository: WorkoutSessionRepository,
+        preferencesRepository: PreferencesRepository,
+        deletionCoordinator: PendingSessionDeletionCoordinator,
+        clockProvider: ClockProvider,
+    ) : this(
+        workoutSessionRepository = workoutSessionRepository,
+        preferencesRepository = preferencesRepository,
+        deletionCoordinator = deletionCoordinator,
+        clockProvider = clockProvider,
+        computeDispatcher = null,
+    )
 
     private val selectedPeriodFlow = MutableStateFlow(DashboardPeriod.THIS_MONTH)
 
@@ -88,7 +120,7 @@ class DashboardViewModel @Inject constructor(
             weekDays = summary.weekDays,
             recentWorkout = recentUi,
         )
-    }.stateIn(
+    }.flowOnIfNotNull(computeDispatcher).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = DashboardUiState(isLoading = true),

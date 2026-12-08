@@ -66,6 +66,10 @@ class WorkoutSessionViewModelsTest {
 
     private class FakeRestTimerScheduler : RestTimerScheduler {
         var scheduledDueAt: Long? = null
+        var ongoingDueAt: Long? = null
+        var ongoingPlanName: String? = null
+        var finishedNotifyCount: Int = 0
+        var lastFinishedPrefs: UserPreferences? = null
         var cancelCount: Int = 0
         override fun schedule(dueAtEpochMs: Long): RestTimerScheduleMode {
             scheduledDueAt = dueAtEpochMs
@@ -73,10 +77,29 @@ class WorkoutSessionViewModelsTest {
         }
         override fun cancel() {
             scheduledDueAt = null
+            ongoingDueAt = null
+            ongoingPlanName = null
             cancelCount++
         }
         override fun canScheduleExactAlarms(): Boolean = true
         override fun hasNotificationPermission(): Boolean = true
+        override fun showOngoingNotification(
+            dueAtEpochMs: Long,
+            planName: String,
+            language: AppLanguage,
+        ) {
+            ongoingDueAt = dueAtEpochMs
+            ongoingPlanName = planName
+        }
+        override fun cancelOngoingNotification() {
+            ongoingDueAt = null
+            ongoingPlanName = null
+        }
+        override fun notifyTimerFinished(planName: String, preferences: UserPreferences) {
+            finishedNotifyCount++
+            lastFinishedPrefs = preferences
+            ongoingDueAt = null
+        }
     }
 
     private class FakeDraftRepo : ActiveDraftRepository {
@@ -134,7 +157,9 @@ class WorkoutSessionViewModelsTest {
         override suspend fun setAutoStartRestTimer(enabled: Boolean) {
             state.value = state.value.copy(autoStartRestTimer = enabled)
         }
-        override suspend fun setRestTimerAudioEnabled(enabled: Boolean) {}
+        override suspend fun setRestTimerAudioEnabled(enabled: Boolean) {
+            state.value = state.value.copy(restTimerAudioEnabled = enabled)
+        }
         override suspend fun setRestTimerVisualEnabled(enabled: Boolean) {}
         override suspend fun setRestTimerVibrationEnabled(enabled: Boolean) {}
         override suspend fun setExerciseListViewMode(mode: ListViewMode) {}
@@ -280,6 +305,18 @@ class WorkoutSessionViewModelsTest {
         runCurrent()
         assertEquals(WorkoutDraftState.ACTIVE, activeVm.uiState.value.workoutState)
         assertNotNull(scheduler.scheduledDueAt)
+        assertEquals(scheduler.scheduledDueAt, scheduler.ongoingDueAt)
+        assertEquals("Push Day", scheduler.ongoingPlanName)
+
+        // Toggle quick sound off & back on from Rest Timer sheet
+        assertTrue(activeVm.uiState.value.restTimer.isSoundEnabled)
+        activeVm.onToggleRestTimerSound(false)
+        runCurrent()
+        assertFalse(activeVm.uiState.value.restTimer.isSoundEnabled)
+        assertFalse(prefsRepo.state.value.restTimerAudioEnabled)
+        activeVm.onToggleRestTimerSound(true)
+        runCurrent()
+        assertTrue(activeVm.uiState.value.restTimer.isSoundEnabled)
 
         // Add set 2 -> auto-copies previous set values (82.5 kg x 8, unchecked) so Summary triggers Option 2 warning
         activeVm.onAddSet(ex.id)

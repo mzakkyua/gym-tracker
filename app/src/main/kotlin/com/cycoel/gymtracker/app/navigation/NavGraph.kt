@@ -1,5 +1,7 @@
 package com.cycoel.gymtracker.app.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -53,6 +55,9 @@ object GymTrackerRoutes {
     fun historyEdit(sessionId: String): String = "history_edit/$sessionId"
 }
 
+private val TOP_LEVEL_ROUTES: Set<String> =
+    TopLevelDestination.entries.mapTo(hashSetOf()) { it.route }
+
 @Composable
 fun GymTrackerNavGraph(
     navController: NavHostController,
@@ -61,41 +66,40 @@ fun GymTrackerNavGraph(
     onResumeWorkout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val topLevelRoutes = TopLevelDestination.entries.map { it.route }.toSet()
     NavHost(
         navController = navController,
         startDestination = TopLevelDestination.DASHBOARD.route,
         modifier = modifier,
         enterTransition = {
-            if (targetState.destination.route in topLevelRoutes) {
-                fadeIn(animationSpec = tween(160))
+            if (targetState.destination.route in TOP_LEVEL_ROUTES) {
+                EnterTransition.None
             } else {
-                fadeIn(animationSpec = tween(220)) +
-                    slideInHorizontally(animationSpec = tween(220)) { (it * 0.06f).toInt() }
+                fadeIn(animationSpec = tween(180)) +
+                    slideInHorizontally(animationSpec = tween(180)) { (it * 0.06f).toInt() }
             }
         },
         exitTransition = {
-            if (targetState.destination.route in topLevelRoutes) {
-                fadeOut(animationSpec = tween(140))
+            if (targetState.destination.route in TOP_LEVEL_ROUTES) {
+                ExitTransition.None
             } else {
-                fadeOut(animationSpec = tween(180)) +
-                    slideOutHorizontally(animationSpec = tween(180)) { -(it * 0.04f).toInt() }
+                fadeOut(animationSpec = tween(150)) +
+                    slideOutHorizontally(animationSpec = tween(150)) { -(it * 0.04f).toInt() }
             }
         },
         popEnterTransition = {
-            if (initialState.destination.route in topLevelRoutes && targetState.destination.route in topLevelRoutes) {
-                fadeIn(animationSpec = tween(160))
+            if (initialState.destination.route in TOP_LEVEL_ROUTES && targetState.destination.route in TOP_LEVEL_ROUTES) {
+                EnterTransition.None
             } else {
-                fadeIn(animationSpec = tween(200)) +
-                    slideInHorizontally(animationSpec = tween(200)) { -(it * 0.04f).toInt() }
+                fadeIn(animationSpec = tween(160)) +
+                    slideInHorizontally(animationSpec = tween(160)) { -(it * 0.04f).toInt() }
             }
         },
         popExitTransition = {
-            if (initialState.destination.route in topLevelRoutes && targetState.destination.route in topLevelRoutes) {
-                fadeOut(animationSpec = tween(140))
+            if (initialState.destination.route in TOP_LEVEL_ROUTES && targetState.destination.route in TOP_LEVEL_ROUTES) {
+                ExitTransition.None
             } else {
-                fadeOut(animationSpec = tween(180)) +
-                    slideOutHorizontally(animationSpec = tween(180)) { (it * 0.06f).toInt() }
+                fadeOut(animationSpec = tween(150)) +
+                    slideOutHorizontally(animationSpec = tween(150)) { (it * 0.06f).toInt() }
             }
         },
     ) {

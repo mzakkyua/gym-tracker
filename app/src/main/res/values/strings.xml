@@ -99,6 +99,10 @@
     <!-- Rest Timer Notification (Background) -->
     <string name="rest_timer_finished_title">Rest timer finished</string>
     <string name="rest_timer_finished_body">Ready for your next set in %1$s.</string>
+    <string name="rest_timer_ongoing_title">Rest timer running</string>
+    <string name="rest_timer_ongoing_body">Resting in %1$s · Tap to return</string>
+    <string name="rest_timer_ongoing_skip">Skip</string>
+    <string name="rest_timer_channel_ongoing">Rest Timer (Active Countdown)</string>
     <string name="rest_timer_channel_audio_vibrate">Rest Timer (Sound &amp; Vibration)</string>
     <string name="rest_timer_channel_audio_only">Rest Timer (Sound Only)</string>
     <string name="rest_timer_channel_vibrate_only">Rest Timer (Vibration Only)</string>

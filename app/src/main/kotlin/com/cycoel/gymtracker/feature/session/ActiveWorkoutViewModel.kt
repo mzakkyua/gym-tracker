@@ -151,6 +151,10 @@ class ActiveWorkoutViewModel @Inject constructor(
                         val finished = WorkoutSessionEngine.markTimerFinishedIfDue(latest, now)
                         activeDraftRepository.saveDraft(finished)
                         restTimerScheduler.cancel()
+                        restTimerScheduler.notifyTimerFinished(
+                            planName = latest.planNameSnapshot,
+                            preferences = prefsFlow.value,
+                        )
                         overlayFlow.update { it.copy(userMessage = "Rest timer finished!") }
                     }
                 }
@@ -217,6 +221,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                     configuredDurationSeconds = draft.timerDurationSeconds,
                     remainingSeconds = timerRemaining,
                     defaultRestDurationSeconds = prefs.defaultRestDurationSeconds,
+                    isSoundEnabled = prefs.restTimerAudioEnabled,
                     isExactAlarmAvailable = extras.overlay.isExactAlarmAvailable,
                     hasNotificationPermission = extras.overlay.hasNotificationPermission,
                     showInexactFallbackNotice = extras.overlay.showInexactFallbackNotice,
@@ -306,11 +311,35 @@ class ActiveWorkoutViewModel @Inject constructor(
     }
 
     fun onRefreshPermissions() {
+        val exactAvailable = restTimerScheduler.canScheduleExactAlarms()
+        val hasNotif = restTimerScheduler.hasNotificationPermission()
         overlayFlow.update {
             it.copy(
-                isExactAlarmAvailable = restTimerScheduler.canScheduleExactAlarms(),
-                hasNotificationPermission = restTimerScheduler.hasNotificationPermission(),
+                isExactAlarmAvailable = exactAvailable,
+                hasNotificationPermission = hasNotif,
             )
+        }
+        if (hasNotif) {
+            val draft = draftFlow.value
+            val dueAt = draft?.timerDueAtEpochMs
+            if (draft != null &&
+                draft.workoutState == WorkoutDraftState.ACTIVE &&
+                draft.timerStatus == RestTimerStatus.RUNNING &&
+                dueAt != null &&
+                dueAt > clockProvider.nowEpochMs()
+            ) {
+                restTimerScheduler.showOngoingNotification(
+                    dueAtEpochMs = dueAt,
+                    planName = draft.planNameSnapshot,
+                    language = prefsFlow.value.language,
+                )
+            }
+        }
+    }
+
+    fun onToggleRestTimerSound(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setRestTimerAudioEnabled(enabled)
         }
     }
 
@@ -475,7 +504,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                     activeDraftRepository.saveDraft(updatedDraft)
                     manualTickTrigger.value = now
                     if (didStartTimer) {
-                        scheduleAlarmAndCheckPermissions(updatedDraft.timerDueAtEpochMs)
+                        scheduleAlarmAndCheckPermissions(updatedDraft.timerDueAtEpochMs, updatedDraft.planNameSnapshot)
                     }
                 }
             }
@@ -567,7 +596,7 @@ class ActiveWorkoutViewModel @Inject constructor(
             activeDraftRepository.saveDraft(resumed)
             manualTickTrigger.value = now
             if (resumed.timerStatus == RestTimerStatus.RUNNING) {
-                scheduleAlarmAndCheckPermissions(resumed.timerDueAtEpochMs)
+                scheduleAlarmAndCheckPermissions(resumed.timerDueAtEpochMs, resumed.planNameSnapshot)
             }
         }
     }
@@ -661,7 +690,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                 is StartTimerOutcome.Started -> {
                     activeDraftRepository.saveDraft(outcome.updatedDraft)
                     manualTickTrigger.value = now
-                    scheduleAlarmAndCheckPermissions(outcome.updatedDraft.timerDueAtEpochMs)
+                    scheduleAlarmAndCheckPermissions(outcome.updatedDraft.timerDueAtEpochMs, outcome.updatedDraft.planNameSnapshot)
                 }
                 is StartTimerOutcome.AlreadyRunning -> {
                     overlayFlow.update {
@@ -690,7 +719,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                 is StartTimerOutcome.Started -> {
                     activeDraftRepository.saveDraft(outcome.updatedDraft)
                     manualTickTrigger.value = now
-                    scheduleAlarmAndCheckPermissions(outcome.updatedDraft.timerDueAtEpochMs)
+                    scheduleAlarmAndCheckPermissions(outcome.updatedDraft.timerDueAtEpochMs, outcome.updatedDraft.planNameSnapshot)
                 }
                 is StartTimerOutcome.Rejected -> setError(outcome.reason)
                 is StartTimerOutcome.AlreadyRunning -> Unit
@@ -721,7 +750,7 @@ class ActiveWorkoutViewModel @Inject constructor(
             activeDraftRepository.saveDraft(updated)
             manualTickTrigger.value = now
             if (updated.timerStatus == RestTimerStatus.RUNNING) {
-                scheduleAlarmAndCheckPermissions(updated.timerDueAtEpochMs)
+                scheduleAlarmAndCheckPermissions(updated.timerDueAtEpochMs, updated.planNameSnapshot)
             }
         }
     }
@@ -745,7 +774,7 @@ class ActiveWorkoutViewModel @Inject constructor(
             activeDraftRepository.saveDraft(updated)
             manualTickTrigger.value = now
             if (updated.timerStatus == RestTimerStatus.RUNNING) {
-                scheduleAlarmAndCheckPermissions(updated.timerDueAtEpochMs)
+                scheduleAlarmAndCheckPermissions(updated.timerDueAtEpochMs, updated.planNameSnapshot)
             }
         }
     }
@@ -778,11 +807,18 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
     }
 
-    private suspend fun scheduleAlarmAndCheckPermissions(dueAtEpochMs: Long?) {
+    private suspend fun scheduleAlarmAndCheckPermissions(dueAtEpochMs: Long?, planName: String) {
         if (dueAtEpochMs == null) return
         val mode = restTimerScheduler.schedule(dueAtEpochMs)
         val hasNotif = restTimerScheduler.hasNotificationPermission()
         val exactAvailable = restTimerScheduler.canScheduleExactAlarms()
+        if (hasNotif) {
+            restTimerScheduler.showOngoingNotification(
+                dueAtEpochMs = dueAtEpochMs,
+                planName = planName,
+                language = prefsFlow.value.language,
+            )
+        }
         overlayFlow.update {
             it.copy(
                 isExactAlarmAvailable = exactAvailable,

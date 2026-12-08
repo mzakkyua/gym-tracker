@@ -2,6 +2,8 @@ package com.cycoel.gymtracker.feature.categories
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cycoel.gymtracker.core.common.DispatcherProvider
+import com.cycoel.gymtracker.core.common.flowOnIfNotNull
 import com.cycoel.gymtracker.core.validation.NameNormalizer
 import com.cycoel.gymtracker.domain.model.Category
 import com.cycoel.gymtracker.domain.model.CategorySortMode
@@ -10,6 +12,7 @@ import com.cycoel.gymtracker.domain.repository.ExerciseRepository
 import com.cycoel.gymtracker.domain.repository.PreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,11 +28,36 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class CategoriesViewModel @Inject constructor(
+class CategoriesViewModel private constructor(
     private val categoryRepository: CategoryRepository,
     private val exerciseRepository: ExerciseRepository,
     private val preferencesRepository: PreferencesRepository,
+    computeDispatcher: CoroutineDispatcher?,
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        categoryRepository: CategoryRepository,
+        exerciseRepository: ExerciseRepository,
+        preferencesRepository: PreferencesRepository,
+        dispatchers: DispatcherProvider,
+    ) : this(
+        categoryRepository = categoryRepository,
+        exerciseRepository = exerciseRepository,
+        preferencesRepository = preferencesRepository,
+        computeDispatcher = dispatchers.default,
+    )
+
+    constructor(
+        categoryRepository: CategoryRepository,
+        exerciseRepository: ExerciseRepository,
+        preferencesRepository: PreferencesRepository,
+    ) : this(
+        categoryRepository = categoryRepository,
+        exerciseRepository = exerciseRepository,
+        preferencesRepository = preferencesRepository,
+        computeDispatcher = null,
+    )
 
     private val editorFlow = MutableStateFlow<CategoryEditorState?>(null)
     private val pendingDeleteFlow = MutableStateFlow<Category?>(null)
@@ -97,7 +125,7 @@ class CategoriesViewModel @Inject constructor(
                 errorMessage = throwable.message ?: "Failed to load categories.",
             ),
         )
-    }.stateIn(
+    }.flowOnIfNotNull(computeDispatcher).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = CategoriesUiState(isLoading = true),

@@ -31,6 +31,7 @@ data class RestTimerUi(
     val configuredDurationSeconds: Int = 180,
     val remainingSeconds: Int = 180,
     val defaultRestDurationSeconds: Int = 180,
+    val isSoundEnabled: Boolean = true,
     val isExactAlarmAvailable: Boolean = true,
     val hasNotificationPermission: Boolean = true,
     val showInexactFallbackNotice: Boolean = false,

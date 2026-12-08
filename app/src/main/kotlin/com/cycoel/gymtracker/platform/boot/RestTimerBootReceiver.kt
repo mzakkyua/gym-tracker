@@ -77,12 +77,17 @@ class RestTimerBootReceiver : BroadcastReceiver() {
 
             val dueAt = draft.timerDueAtEpochMs ?: return
             val now = clockProvider.nowEpochMs()
+            val prefs = preferencesRepository.preferences.first()
             if (dueAt > now) {
                 restTimerScheduler.schedule(dueAt)
+                restTimerScheduler.showOngoingNotification(
+                    dueAtEpochMs = dueAt,
+                    planName = draft.planNameSnapshot,
+                    language = prefs.language,
+                )
             } else {
                 val finished = WorkoutSessionEngine.markTimerFinishedIfDue(draft, now)
                 activeDraftRepository.saveDraft(finished)
-                val prefs = preferencesRepository.preferences.first()
                 RestTimerNotificationHelper.showRestTimerFinishedNotification(
                     context = appContext,
                     planName = draft.planNameSnapshot,

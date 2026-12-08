@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -221,6 +222,57 @@ class ReleaseQaApiCompatibilityTest {
             },
         )
         assertEquals(RestTimerStatus.FINISHED, expiredRepo.state.value?.timerStatus)
+    }
+
+    @Test
+    @Config(sdk = [34])
+    fun restTimerNotifications_ongoingCountdownAndSoundToggleChannels() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val shadowNm = shadowOf(nm)
+
+        val dueAt = System.currentTimeMillis() + 90_000L
+        RestTimerNotificationHelper.showOngoingRestTimerNotification(
+            context = context,
+            dueAtEpochMs = dueAt,
+            planName = "Upper Body",
+            language = com.cycoel.gymtracker.domain.model.AppLanguage.INDONESIAN,
+        )
+
+        val ongoing = shadowNm.getNotification(RestTimerNotificationHelper.NOTIFICATION_ID_REST_RUNNING)
+        assertNotNull("Expected ongoing countdown notification", ongoing)
+        assertEquals("rest_timer_ongoing", ongoing.channelId)
+        assertEquals(dueAt, ongoing.`when`)
+        assertTrue((ongoing.flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0)
+        assertTrue(ongoing.extras.getBoolean(android.app.Notification.EXTRA_SHOW_CHRONOMETER))
+        assertTrue(ongoing.extras.getBoolean(android.app.Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
+        assertEquals(1, ongoing.actions?.size ?: 0)
+
+        // Finishing with sound ON cancels ongoing and uses audio+vibrate channel
+        RestTimerNotificationHelper.showRestTimerFinishedNotification(
+            context = context,
+            planName = "Upper Body",
+            preferences = UserPreferences(restTimerAudioEnabled = true, restTimerVibrationEnabled = true),
+        )
+        assertEquals(null, shadowNm.getNotification(RestTimerNotificationHelper.NOTIFICATION_ID_REST_RUNNING))
+        val finishedSound = shadowNm.getNotification(RestTimerNotificationHelper.NOTIFICATION_ID_REST_FINISHED)
+        assertNotNull(finishedSound)
+        assertEquals("rest_timer_audio_vibrate", finishedSound.channelId)
+
+        // Finishing with sound OFF and vibration OFF uses silent channel
+        RestTimerNotificationHelper.showRestTimerFinishedNotification(
+            context = context,
+            planName = "Upper Body",
+            preferences = UserPreferences(
+                restTimerAudioEnabled = false,
+                restTimerVibrationEnabled = false,
+                restTimerVisualEnabled = true,
+            ),
+        )
+        val finishedSilent = shadowNm.getNotification(RestTimerNotificationHelper.NOTIFICATION_ID_REST_FINISHED)
+        assertNotNull(finishedSilent)
+        assertEquals("rest_timer_silent", finishedSilent.channelId)
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
