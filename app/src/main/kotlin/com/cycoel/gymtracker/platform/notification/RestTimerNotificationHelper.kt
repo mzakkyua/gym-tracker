@@ -30,6 +30,12 @@ object RestTimerNotificationHelper {
     const val NOTIFICATION_ID_REST_FINISHED = 3001
     const val NOTIFICATION_ID_REST_RUNNING = 3002
 
+    /**
+     * Dismisses the ongoing chronometer slightly before [dueAtEpochMs] to absorb Binder IPC and
+     * NotificationManagerService handler jitter so SystemUI never flashes "-00:01".
+     */
+    internal const val ONGOING_TIMEOUT_LEAD_MS = 800L
+
     private const val REQUEST_CODE_OPEN_RUNNING = 3102
     private const val REQUEST_CODE_SKIP_RUNNING = 3103
 
@@ -120,12 +126,12 @@ object RestTimerNotificationHelper {
         dueAtEpochMs: Long,
         planName: String,
         language: AppLanguage = AppLanguage.INDONESIAN,
-        nowEpochMs: Long = System.currentTimeMillis(),
+        nowEpochMs: Long? = null,
     ) {
         if (!hasNotificationPermission(context)) return
 
-        val remainingMs = dueAtEpochMs - nowEpochMs
-        if (remainingMs <= 0L) {
+        val initialNow = nowEpochMs ?: System.currentTimeMillis()
+        if (dueAtEpochMs - initialNow <= ONGOING_TIMEOUT_LEAD_MS) {
             cancelOngoingNotification(context)
             return
         }
@@ -153,6 +159,15 @@ object RestTimerNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+        // Re-sample clock after Binder IPC (ensureChannels / PendingIntents) and subtract lead time
+        // so NotificationManagerService cancels the chronometer strictly before dueAtEpochMs.
+        val effectiveNow = nowEpochMs ?: System.currentTimeMillis()
+        val timeoutMs = dueAtEpochMs - effectiveNow - ONGOING_TIMEOUT_LEAD_MS
+        if (timeoutMs <= 0L) {
+            cancelOngoingNotification(context)
+            return
+        }
+
         val builder = NotificationCompat.Builder(context, CHANNEL_ONGOING)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(localized.getString(R.string.rest_timer_ongoing_title))
@@ -164,8 +179,8 @@ object RestTimerNotificationHelper {
             .setWhen(dueAtEpochMs)
             .setUsesChronometer(true)
             .setChronometerCountDown(true)
-            // Guarantee SystemUI auto-dismisses the countdown at 00:00 so it never ticks negative (-00:01).
-            .setTimeoutAfter(remainingMs)
+            // Guarantee SystemUI auto-dismisses the countdown strictly before 00:00 passes so it never flashes -00:01.
+            .setTimeoutAfter(timeoutMs)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

@@ -252,16 +252,16 @@ class ReleaseQaApiCompatibilityTest {
         assertNotNull("Expected ongoing countdown notification", ongoing)
         assertEquals("rest_timer_ongoing", ongoing.channelId)
         assertEquals(dueAt, ongoing.`when`)
-        assertEquals(90_000L, ongoing.timeoutAfter)
+        assertEquals(90_000L - RestTimerNotificationHelper.ONGOING_TIMEOUT_LEAD_MS, ongoing.timeoutAfter)
         assertTrue((ongoing.flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0)
         assertTrue(ongoing.extras.getBoolean(android.app.Notification.EXTRA_SHOW_CHRONOMETER))
         assertTrue(ongoing.extras.getBoolean(android.app.Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
         assertEquals(1, ongoing.actions?.size ?: 0)
 
-        // Expired deadline must never post a negative countdown notification; it cancels existing ongoing instead
+        // Sub-lead or expired deadline must never post a negative countdown notification; it cancels existing ongoing instead
         RestTimerNotificationHelper.showOngoingRestTimerNotification(
             context = context,
-            dueAtEpochMs = now - 4_000L,
+            dueAtEpochMs = now + 500L,
             planName = "Upper Body",
             language = com.cycoel.gymtracker.domain.model.AppLanguage.INDONESIAN,
             nowEpochMs = now,
