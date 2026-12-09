@@ -110,8 +110,14 @@ class ReleaseQaApiCompatibilityTest {
 
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         assertTrue(scheduler.canScheduleExactAlarms())
-        assertEquals(RestTimerScheduleMode.EXACT, scheduler.schedule(System.currentTimeMillis() + 120_000L))
+        val dueAt = System.currentTimeMillis() + 120_000L
+        assertEquals(RestTimerScheduleMode.EXACT, scheduler.schedule(dueAt))
+        val am = context.getSystemService(AlarmManager::class.java)
+        val nextAlarmClock = am.nextAlarmClock
+        assertNotNull("Expected AlarmClockInfo scheduled when exact alarms are allowed", nextAlarmClock)
+        assertEquals(dueAt, nextAlarmClock!!.triggerTime)
         scheduler.cancel()
+        assertEquals(null, am.nextAlarmClock)
     }
 
     @Test
@@ -232,22 +238,44 @@ class ReleaseQaApiCompatibilityTest {
         val nm = context.getSystemService(NotificationManager::class.java)
         val shadowNm = shadowOf(nm)
 
-        val dueAt = System.currentTimeMillis() + 90_000L
+        val now = 1_700_000_000_000L
+        val dueAt = now + 90_000L
         RestTimerNotificationHelper.showOngoingRestTimerNotification(
             context = context,
             dueAtEpochMs = dueAt,
             planName = "Upper Body",
             language = com.cycoel.gymtracker.domain.model.AppLanguage.INDONESIAN,
+            nowEpochMs = now,
         )
 
         val ongoing = shadowNm.getNotification(RestTimerNotificationHelper.NOTIFICATION_ID_REST_RUNNING)
         assertNotNull("Expected ongoing countdown notification", ongoing)
         assertEquals("rest_timer_ongoing", ongoing.channelId)
         assertEquals(dueAt, ongoing.`when`)
+        assertEquals(90_000L, ongoing.timeoutAfter)
         assertTrue((ongoing.flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0)
         assertTrue(ongoing.extras.getBoolean(android.app.Notification.EXTRA_SHOW_CHRONOMETER))
         assertTrue(ongoing.extras.getBoolean(android.app.Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
         assertEquals(1, ongoing.actions?.size ?: 0)
+
+        // Expired deadline must never post a negative countdown notification; it cancels existing ongoing instead
+        RestTimerNotificationHelper.showOngoingRestTimerNotification(
+            context = context,
+            dueAtEpochMs = now - 4_000L,
+            planName = "Upper Body",
+            language = com.cycoel.gymtracker.domain.model.AppLanguage.INDONESIAN,
+            nowEpochMs = now,
+        )
+        assertEquals(null, shadowNm.getNotification(RestTimerNotificationHelper.NOTIFICATION_ID_REST_RUNNING))
+
+        // Re-post active ongoing so we also verify finish notification cancels it
+        RestTimerNotificationHelper.showOngoingRestTimerNotification(
+            context = context,
+            dueAtEpochMs = dueAt,
+            planName = "Upper Body",
+            language = com.cycoel.gymtracker.domain.model.AppLanguage.INDONESIAN,
+            nowEpochMs = now,
+        )
 
         // Finishing with sound ON cancels ongoing and uses audio+vibrate channel
         RestTimerNotificationHelper.showRestTimerFinishedNotification(

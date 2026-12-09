@@ -16,6 +16,7 @@ import com.cycoel.gymtracker.domain.model.WorkoutSessionExercise
 import com.cycoel.gymtracker.domain.repository.ActiveDraftRepository
 import com.cycoel.gymtracker.domain.repository.PreferencesRepository
 import com.cycoel.gymtracker.domain.repository.WorkoutSessionRepository
+import com.cycoel.gymtracker.domain.timer.RestTimerExpirationCoordinator
 import com.cycoel.gymtracker.domain.timer.RestTimerScheduleMode
 import com.cycoel.gymtracker.domain.timer.RestTimerScheduler
 import com.cycoel.gymtracker.domain.workout.DeletedSetSnapshot
@@ -55,6 +56,7 @@ class ActiveWorkoutViewModel @Inject constructor(
     private val workoutSessionRepository: WorkoutSessionRepository,
     private val preferencesRepository: PreferencesRepository,
     private val restTimerScheduler: RestTimerScheduler,
+    private val restTimerExpirationCoordinator: RestTimerExpirationCoordinator,
     private val idGenerator: IdGenerator,
     private val clockProvider: ClockProvider,
 ) : ViewModel() {
@@ -102,6 +104,8 @@ class ActiveWorkoutViewModel @Inject constructor(
     private var lastLoadedUnit: WeightUnit? = null
     private var notificationRequestedThisSession = false
     private var noteSaveJob: Job? = null
+    private var inProcessDeadlineJob: Job? = null
+    private var inProcessDeadlineTargetEpochMs: Long? = null
 
     private val draftFlow = activeDraftRepository.observeActiveDraft()
         .stateIn(
@@ -131,8 +135,15 @@ class ActiveWorkoutViewModel @Inject constructor(
             a.second == b.second
     }.flatMapLatest { (activeDraft, _) ->
         flow {
-            emit(clockProvider.nowEpochMs())
+            val initialNow = clockProvider.nowEpochMs()
+            emit(initialNow)
             if (activeDraft == null) return@flow
+            if (activeDraft.timerStatus == RestTimerStatus.RUNNING &&
+                activeDraft.timerDueAtEpochMs != null &&
+                initialNow >= activeDraft.timerDueAtEpochMs
+            ) {
+                completeExpiredTimerIfDue()
+            }
             while (true) {
                 delay(1_000L)
                 val now = clockProvider.nowEpochMs()
@@ -141,22 +152,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                     activeDraft.timerDueAtEpochMs != null &&
                     now >= activeDraft.timerDueAtEpochMs
                 ) {
-                    val latest = activeDraftRepository.getActiveDraft()
-                    if (latest != null &&
-                        latest.workoutState == WorkoutDraftState.ACTIVE &&
-                        latest.timerStatus == RestTimerStatus.RUNNING &&
-                        latest.timerDueAtEpochMs != null &&
-                        now >= latest.timerDueAtEpochMs
-                    ) {
-                        val finished = WorkoutSessionEngine.markTimerFinishedIfDue(latest, now)
-                        activeDraftRepository.saveDraft(finished)
-                        restTimerScheduler.cancel()
-                        restTimerScheduler.notifyTimerFinished(
-                            planName = latest.planNameSnapshot,
-                            preferences = prefsFlow.value,
-                        )
-                        overlayFlow.update { it.copy(userMessage = "Rest timer finished!") }
-                    }
+                    completeExpiredTimerIfDue()
                 }
             }
         }
@@ -255,17 +251,30 @@ class ActiveWorkoutViewModel @Inject constructor(
                 .distinctUntilChanged { a, b ->
                     a.first?.draftUuid == b.first?.draftUuid &&
                         a.first?.workoutState == b.first?.workoutState &&
+                        a.first?.timerStatus == b.first?.timerStatus &&
+                        a.first?.timerDueAtEpochMs == b.first?.timerDueAtEpochMs &&
                         a.first?.exercises?.sumOf { it.sets.size } == b.first?.exercises?.sumOf { it.sets.size } &&
                         a.second == b.second
                 }
                 .collect { (draft, unit) ->
                     if (draft == null) {
+                        cancelInProcessDeadlineWatcher()
                         loadedDraftUuid = null
                         rawInputsFlow.value = emptyMap()
                         previousPerfFlow.value = emptyMap()
                         localNoteFlow.value = null
                         lastDeletedSetFlow.value = null
                         return@collect
+                    }
+
+                    val dueAt = draft.timerDueAtEpochMs
+                    if (draft.workoutState == WorkoutDraftState.ACTIVE &&
+                        draft.timerStatus == RestTimerStatus.RUNNING &&
+                        dueAt != null
+                    ) {
+                        armInProcessDeadlineWatcher(dueAt)
+                    } else {
+                        cancelInProcessDeadlineWatcher()
                     }
 
                     val draftChanged = loadedDraftUuid != draft.draftUuid
@@ -311,27 +320,44 @@ class ActiveWorkoutViewModel @Inject constructor(
     }
 
     fun onRefreshPermissions() {
+        val wasExactAvailable = overlayFlow.value.isExactAlarmAvailable
+        val wasInexactFallback = overlayFlow.value.showInexactFallbackNotice
         val exactAvailable = restTimerScheduler.canScheduleExactAlarms()
         val hasNotif = restTimerScheduler.hasNotificationPermission()
         overlayFlow.update {
             it.copy(
                 isExactAlarmAvailable = exactAvailable,
                 hasNotificationPermission = hasNotif,
+                showInexactFallbackNotice = if (exactAvailable) false else it.showInexactFallbackNotice,
             )
         }
-        if (hasNotif) {
-            val draft = draftFlow.value
-            val dueAt = draft?.timerDueAtEpochMs
-            if (draft != null &&
-                draft.workoutState == WorkoutDraftState.ACTIVE &&
-                draft.timerStatus == RestTimerStatus.RUNNING &&
-                dueAt != null &&
-                dueAt > clockProvider.nowEpochMs()
+        viewModelScope.launch {
+            val draft = activeDraftRepository.getActiveDraft() ?: return@launch
+            val dueAt = draft.timerDueAtEpochMs
+            if (draft.workoutState != WorkoutDraftState.ACTIVE ||
+                draft.timerStatus != RestTimerStatus.RUNNING ||
+                dueAt == null
             ) {
+                cancelInProcessDeadlineWatcher()
+                return@launch
+            }
+
+            val now = clockProvider.nowEpochMs()
+            if (now >= dueAt) {
+                completeExpiredTimerIfDue()
+                return@launch
+            }
+
+            if (exactAvailable && (!wasExactAvailable || wasInexactFallback)) {
+                restTimerScheduler.schedule(dueAt)
+            }
+            armInProcessDeadlineWatcher(dueAt)
+            if (hasNotif) {
+                val language = preferencesRepository.preferences.first().language
                 restTimerScheduler.showOngoingNotification(
                     dueAtEpochMs = dueAt,
                     planName = draft.planNameSnapshot,
-                    language = prefsFlow.value.language,
+                    language = language,
                 )
             }
         }
@@ -577,6 +603,7 @@ class ActiveWorkoutViewModel @Inject constructor(
             val now = clockProvider.nowEpochMs()
             val paused = WorkoutSessionEngine.pauseWorkout(draft, now)
             activeDraftRepository.saveDraft(paused)
+            cancelInProcessDeadlineWatcher()
             restTimerScheduler.cancel()
             manualTickTrigger.value = now
             overlayFlow.update {
@@ -620,6 +647,7 @@ class ActiveWorkoutViewModel @Inject constructor(
     fun onConfirmDiscard() {
         viewModelScope.launch {
             noteSaveJob?.cancel()
+            cancelInProcessDeadlineWatcher()
             restTimerScheduler.cancel()
             activeDraftRepository.clearDraft()
             overlayFlow.update { it.copy(isDiscardDialogOpen = false) }
@@ -737,6 +765,7 @@ class ActiveWorkoutViewModel @Inject constructor(
             val now = clockProvider.nowEpochMs()
             val updated = WorkoutSessionEngine.pauseRestTimer(draft, now)
             activeDraftRepository.saveDraft(updated)
+            cancelInProcessDeadlineWatcher()
             restTimerScheduler.cancel()
             manualTickTrigger.value = now
         }
@@ -761,6 +790,7 @@ class ActiveWorkoutViewModel @Inject constructor(
             val now = clockProvider.nowEpochMs()
             val updated = WorkoutSessionEngine.skipRestTimer(draft, now)
             activeDraftRepository.saveDraft(updated)
+            cancelInProcessDeadlineWatcher()
             restTimerScheduler.cancel()
             manualTickTrigger.value = now
         }
@@ -812,11 +842,13 @@ class ActiveWorkoutViewModel @Inject constructor(
         val mode = restTimerScheduler.schedule(dueAtEpochMs)
         val hasNotif = restTimerScheduler.hasNotificationPermission()
         val exactAvailable = restTimerScheduler.canScheduleExactAlarms()
+        armInProcessDeadlineWatcher(dueAtEpochMs)
         if (hasNotif) {
+            val language = preferencesRepository.preferences.first().language
             restTimerScheduler.showOngoingNotification(
                 dueAtEpochMs = dueAtEpochMs,
                 planName = planName,
-                language = prefsFlow.value.language,
+                language = language,
             )
         }
         overlayFlow.update {
@@ -829,6 +861,41 @@ class ActiveWorkoutViewModel @Inject constructor(
         if (!hasNotif && !notificationRequestedThisSession) {
             notificationRequestedThisSession = true
             _events.emit(ActiveWorkoutEvent.RequestNotificationPermission)
+        }
+    }
+
+    /**
+     * Lightweight single-shot coroutine suspension (no 1s polling loop, no foreground service)
+     * that triggers idempotent timer completion at [dueAtEpochMs] while the app process remains
+     * alive in foreground or background, complementing AlarmManager delivery.
+     */
+    private fun armInProcessDeadlineWatcher(dueAtEpochMs: Long) {
+        if (inProcessDeadlineJob?.isActive == true && inProcessDeadlineTargetEpochMs == dueAtEpochMs) {
+            return
+        }
+        inProcessDeadlineJob?.cancel()
+        inProcessDeadlineTargetEpochMs = dueAtEpochMs
+        val remainingMs = (dueAtEpochMs - clockProvider.nowEpochMs()).coerceAtLeast(0L)
+        inProcessDeadlineJob = viewModelScope.launch {
+            if (remainingMs > 0L) {
+                delay(remainingMs)
+            }
+            completeExpiredTimerIfDue()
+        }
+    }
+
+    private fun cancelInProcessDeadlineWatcher() {
+        inProcessDeadlineJob?.cancel()
+        inProcessDeadlineJob = null
+        inProcessDeadlineTargetEpochMs = null
+    }
+
+    private suspend fun completeExpiredTimerIfDue() {
+        val completed = restTimerExpirationCoordinator.completeIfDue()
+        if (completed) {
+            cancelInProcessDeadlineWatcher()
+            manualTickTrigger.value = clockProvider.nowEpochMs()
+            overlayFlow.update { it.copy(userMessage = "Rest timer finished!") }
         }
     }
 

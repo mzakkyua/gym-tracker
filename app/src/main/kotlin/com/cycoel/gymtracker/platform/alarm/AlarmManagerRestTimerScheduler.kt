@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import com.cycoel.gymtracker.MainActivity
 import com.cycoel.gymtracker.domain.model.AppLanguage
 import com.cycoel.gymtracker.domain.model.UserPreferences
 import com.cycoel.gymtracker.domain.timer.RestTimerScheduleMode
@@ -51,7 +52,11 @@ class AlarmManagerRestTimerScheduler @Inject constructor(
 
         return if (canScheduleExactAlarms()) {
             try {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, dueAtEpochMs, pendingIntent)
+                val showIntent = buildShowAlarmPendingIntent()
+                am.setAlarmClock(
+                    AlarmManager.AlarmClockInfo(dueAtEpochMs, showIntent),
+                    pendingIntent,
+                )
                 RestTimerScheduleMode.EXACT
             } catch (se: SecurityException) {
                 Log.w(TAG, "Exact alarm rejected by system; falling back to inexact alarm.", se)
@@ -102,6 +107,18 @@ class AlarmManagerRestTimerScheduler @Inject constructor(
         )
     }
 
+    private fun buildShowAlarmPendingIntent(): PendingIntent? {
+        val launchIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        return PendingIntent.getActivity(
+            context,
+            REQUEST_CODE_SHOW_ALARM,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
     private fun buildAlarmPendingIntent(extraFlags: Int): PendingIntent? {
         val intent = Intent(context, RestTimerAlarmReceiver::class.java).apply {
             action = ACTION_REST_TIMER_EXPIRED
@@ -119,5 +136,6 @@ class AlarmManagerRestTimerScheduler @Inject constructor(
         const val ACTION_REST_TIMER_EXPIRED = "com.cycoel.gymtracker.action.REST_TIMER_EXPIRED"
         const val ACTION_REST_TIMER_SKIP = "com.cycoel.gymtracker.action.REST_TIMER_SKIP"
         private const val REQUEST_CODE_REST_TIMER = 3101
+        private const val REQUEST_CODE_SHOW_ALARM = 3104
     }
 }

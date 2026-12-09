@@ -5,6 +5,7 @@ import com.cycoel.gymtracker.core.i18n.LocalAppLanguage
 import com.cycoel.gymtracker.core.i18n.tr
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -362,6 +363,14 @@ fun ActiveWorkoutScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    if (!uiState.restTimer.isExactAlarmAvailable) {
+                        item(key = "exact_alarm_banner", contentType = "exact_alarm_banner") {
+                            ExactAlarmPermissionBanner(
+                                onOpenSettings = { openExactAlarmSettings(context) },
+                            )
+                        }
+                    }
+
                     items(
                         items = uiState.exercises,
                         key = { it.id },
@@ -449,14 +458,7 @@ fun ActiveWorkoutScreen(
                         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 },
-                onOpenExactAlarmSettings = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                            data = Uri.parse("package:${context.packageName}")
-                        }
-                        runCatching { context.startActivity(intent) }
-                    }
-                },
+                onOpenExactAlarmSettings = { openExactAlarmSettings(context) },
             )
         }
     }
@@ -2047,4 +2049,70 @@ fun DiscardWorkoutDialog(
         },
         confirmButton = {},
     )
+}
+
+@Composable
+private fun ExactAlarmPermissionBanner(
+    onOpenSettings: () -> Unit,
+) {
+    val extendedColors = LocalGymTrackerColors.current
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = extendedColors.prContainer),
+        border = BorderStroke(1.dp, extendedColors.prGold.copy(alpha = 0.65f)),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Default.Timer,
+                contentDescription = null,
+                tint = extendedColors.prGold,
+                modifier = Modifier.size(20.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = tr("Alarm tepat waktu belum aktif", "Exact alarms not enabled"),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = tr(
+                        "Aktifkan agar notifikasi istirahat berbunyi tepat waktu saat di luar aplikasi.",
+                        "Enable so rest alerts ring on time while you are outside the app.",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(
+                onClick = onOpenSettings,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+            ) {
+                Text(
+                    text = tr("Izinkan", "Allow"),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+private fun openExactAlarmSettings(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+            data = Uri.parse("package:${context.packageName}")
+        }
+        runCatching { context.startActivity(intent) }
+    }
 }

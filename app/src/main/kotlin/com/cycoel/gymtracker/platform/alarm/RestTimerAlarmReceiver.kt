@@ -5,19 +5,16 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.cycoel.gymtracker.core.time.ClockProvider
-import com.cycoel.gymtracker.domain.model.RestTimerStatus
 import com.cycoel.gymtracker.domain.model.WorkoutDraftState
 import com.cycoel.gymtracker.domain.repository.ActiveDraftRepository
-import com.cycoel.gymtracker.domain.repository.PreferencesRepository
+import com.cycoel.gymtracker.domain.timer.RestTimerExpirationCoordinator
 import com.cycoel.gymtracker.domain.timer.RestTimerScheduler
 import com.cycoel.gymtracker.domain.workout.WorkoutSessionEngine
-import com.cycoel.gymtracker.platform.notification.RestTimerNotificationHelper
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -28,8 +25,8 @@ import kotlinx.coroutines.launch
 class RestTimerAlarmReceiver : BroadcastReceiver() {
 
     @Inject lateinit var activeDraftRepository: ActiveDraftRepository
-    @Inject lateinit var preferencesRepository: PreferencesRepository
     @Inject lateinit var restTimerScheduler: RestTimerScheduler
+    @Inject lateinit var restTimerExpirationCoordinator: RestTimerExpirationCoordinator
     @Inject lateinit var clockProvider: ClockProvider
 
     override fun onReceive(context: Context, intent: Intent?) {
@@ -41,7 +38,6 @@ class RestTimerAlarmReceiver : BroadcastReceiver() {
         }
 
         val pendingResult = goAsync()
-        val appContext = context.applicationContext
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 if (action == AlarmManagerRestTimerScheduler.ACTION_REST_TIMER_SKIP) {
@@ -54,31 +50,7 @@ class RestTimerAlarmReceiver : BroadcastReceiver() {
                     return@launch
                 }
 
-                val draft = activeDraftRepository.getActiveDraft() ?: run {
-                    RestTimerNotificationHelper.cancelOngoingNotification(appContext)
-                    return@launch
-                }
-                if (draft.workoutState != WorkoutDraftState.ACTIVE ||
-                    draft.timerStatus != RestTimerStatus.RUNNING
-                ) {
-                    RestTimerNotificationHelper.cancelOngoingNotification(appContext)
-                    return@launch
-                }
-
-                val now = clockProvider.nowEpochMs()
-                val dueAt = draft.timerDueAtEpochMs ?: return@launch
-                // Guard against stale alarms from a superseded timer start.
-                if (now + CLOCK_TOLERANCE_MS < dueAt) return@launch
-
-                val updated = WorkoutSessionEngine.markTimerFinishedIfDue(draft, maxOf(now, dueAt))
-                activeDraftRepository.saveDraft(updated)
-
-                val prefs = preferencesRepository.preferences.first()
-                RestTimerNotificationHelper.showRestTimerFinishedNotification(
-                    context = appContext,
-                    planName = draft.planNameSnapshot,
-                    preferences = prefs,
-                )
+                restTimerExpirationCoordinator.completeIfDue(clockToleranceMs = CLOCK_TOLERANCE_MS)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed handling rest timer broadcast action=$action", e)
             } finally {

@@ -26,6 +26,7 @@ import com.cycoel.gymtracker.domain.repository.PersonalRecordRepository
 import com.cycoel.gymtracker.domain.repository.PreferencesRepository
 import com.cycoel.gymtracker.domain.repository.WorkoutPlanRepository
 import com.cycoel.gymtracker.domain.repository.WorkoutSessionRepository
+import com.cycoel.gymtracker.domain.timer.RestTimerExpirationCoordinator
 import com.cycoel.gymtracker.domain.timer.RestTimerScheduleMode
 import com.cycoel.gymtracker.domain.timer.RestTimerScheduler
 import com.cycoel.gymtracker.domain.workout.FinalizeWorkoutSessionUseCase
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -65,7 +67,10 @@ class WorkoutSessionViewModelsTest {
     }
 
     private class FakeRestTimerScheduler : RestTimerScheduler {
+        var exactAlarmAllowed: Boolean = true
         var scheduledDueAt: Long? = null
+        var scheduleCount: Int = 0
+        var lastScheduleMode: RestTimerScheduleMode? = null
         var ongoingDueAt: Long? = null
         var ongoingPlanName: String? = null
         var finishedNotifyCount: Int = 0
@@ -73,7 +78,10 @@ class WorkoutSessionViewModelsTest {
         var cancelCount: Int = 0
         override fun schedule(dueAtEpochMs: Long): RestTimerScheduleMode {
             scheduledDueAt = dueAtEpochMs
-            return RestTimerScheduleMode.EXACT
+            scheduleCount++
+            val mode = if (exactAlarmAllowed) RestTimerScheduleMode.EXACT else RestTimerScheduleMode.INEXACT_FALLBACK
+            lastScheduleMode = mode
+            return mode
         }
         override fun cancel() {
             scheduledDueAt = null
@@ -81,7 +89,7 @@ class WorkoutSessionViewModelsTest {
             ongoingPlanName = null
             cancelCount++
         }
-        override fun canScheduleExactAlarms(): Boolean = true
+        override fun canScheduleExactAlarms(): Boolean = exactAlarmAllowed
         override fun hasNotificationPermission(): Boolean = true
         override fun showOngoingNotification(
             dueAtEpochMs: Long,
@@ -262,7 +270,16 @@ class WorkoutSessionViewModelsTest {
         coordinator.onStartWorkoutFromPlan("p1")
         runCurrent()
 
-        val activeVm = ActiveWorkoutViewModel(draftRepo, sessionRepo, prefsRepo, scheduler, ids, clock)
+        val expirationCoordinator = RestTimerExpirationCoordinator(draftRepo, prefsRepo, scheduler, clock)
+        val activeVm = ActiveWorkoutViewModel(
+            draftRepo,
+            sessionRepo,
+            prefsRepo,
+            scheduler,
+            expirationCoordinator,
+            ids,
+            clock,
+        )
         val job1 = backgroundScope.launch { activeVm.uiState.collect {} }
         runCurrent()
 
@@ -363,5 +380,96 @@ class WorkoutSessionViewModelsTest {
             .map { ActiveWorkoutViewModel.formatPresetLabel(it) }
         assertEquals(listOf("30s", "60s", "90s", "2m", "3m", "5m"), labels)
         assertEquals("02:30", ActiveWorkoutViewModel.formatPresetLabel(150))
+    }
+
+    @Test
+    fun restTimerExpirationCoordinator_isIdempotent_andFiresStrictlyOnce() = runTest {
+        val draftRepo = FakeDraftRepo()
+        val prefsRepo = FakePrefsRepo()
+        val planRepo = FakePlanRepo(testPlan())
+        val scheduler = FakeRestTimerScheduler()
+        val clock = FakeClock(100_000L)
+        val ids = SeqIds()
+
+        val coordinator = AppSessionCoordinatorViewModel(draftRepo, planRepo, prefsRepo, scheduler, ids, clock)
+        coordinator.onStartWorkoutFromPlan("p1")
+        runCurrent()
+
+        val running = com.cycoel.gymtracker.domain.workout.WorkoutSessionEngine.startRestTimer(
+            draft = draftRepo.getActiveDraft()!!,
+            durationSeconds = 30,
+            nowEpochMs = clock.now,
+            forceRestart = true,
+        ) as com.cycoel.gymtracker.domain.workout.StartTimerOutcome.Started
+        draftRepo.saveDraft(running.updatedDraft)
+
+        val expirationCoordinator = RestTimerExpirationCoordinator(draftRepo, prefsRepo, scheduler, clock)
+
+        // Not due yet
+        assertFalse(expirationCoordinator.completeIfDue())
+        assertEquals(0, scheduler.finishedNotifyCount)
+
+        // Advance past deadline -> completes once; second call is a no-op
+        clock.now += 30_000L
+        assertTrue(expirationCoordinator.completeIfDue())
+        assertFalse(expirationCoordinator.completeIfDue())
+        assertEquals(1, scheduler.finishedNotifyCount)
+        assertEquals(RestTimerStatus.FINISHED, draftRepo.getActiveDraft()!!.timerStatus)
+    }
+
+    @Test
+    fun activeWorkoutViewModel_reschedulesToExactOnPermissionGrant_andFiresInProcessWhenBackgrounded() = runTest {
+        val draftRepo = FakeDraftRepo()
+        val sessionRepo = FakeSessionRepo()
+        val prefsRepo = FakePrefsRepo()
+        val planRepo = FakePlanRepo(testPlan())
+        val scheduler = FakeRestTimerScheduler().apply { exactAlarmAllowed = false }
+        val clock = FakeClock(200_000L)
+        val ids = SeqIds()
+
+        val coordinator = AppSessionCoordinatorViewModel(draftRepo, planRepo, prefsRepo, scheduler, ids, clock)
+        coordinator.onStartWorkoutFromPlan("p1")
+        runCurrent()
+
+        val expirationCoordinator = RestTimerExpirationCoordinator(draftRepo, prefsRepo, scheduler, clock)
+        val activeVm = ActiveWorkoutViewModel(
+            draftRepo,
+            sessionRepo,
+            prefsRepo,
+            scheduler,
+            expirationCoordinator,
+            ids,
+            clock,
+        )
+        val collectJob = backgroundScope.launch { activeVm.uiState.collect {} }
+        runCurrent()
+
+        // Start 10s timer while exact alarm is denied -> falls back to INEXACT_FALLBACK
+        activeVm.onStartRestTimerManual(durationSeconds = 10)
+        runCurrent()
+        assertEquals(RestTimerScheduleMode.INEXACT_FALLBACK, scheduler.lastScheduleMode)
+        assertFalse(activeVm.uiState.value.restTimer.isExactAlarmAvailable)
+        assertTrue(activeVm.uiState.value.restTimer.showInexactFallbackNotice)
+        val schedulesBeforeGrant = scheduler.scheduleCount
+
+        // User grants Exact Alarm in Settings and returns to app -> immediately reschedules as EXACT
+        scheduler.exactAlarmAllowed = true
+        activeVm.onRefreshPermissions()
+        runCurrent()
+        assertEquals(schedulesBeforeGrant + 1, scheduler.scheduleCount)
+        assertEquals(RestTimerScheduleMode.EXACT, scheduler.lastScheduleMode)
+        assertTrue(activeVm.uiState.value.restTimer.isExactAlarmAvailable)
+        assertFalse(activeVm.uiState.value.restTimer.showInexactFallbackNotice)
+
+        // Simulate user exiting the app (UI stops collecting uiState, stopping tickerFlow)
+        collectJob.cancel()
+        runCurrent()
+
+        // Deadline elapses while backgrounded with process alive -> single-shot watcher fires once
+        clock.now += 10_000L
+        advanceTimeBy(10_000L)
+        runCurrent()
+        assertEquals(1, scheduler.finishedNotifyCount)
+        assertEquals(RestTimerStatus.FINISHED, draftRepo.getActiveDraft()!!.timerStatus)
     }
 }

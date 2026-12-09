@@ -9,7 +9,7 @@ Compact source-of-truth brief for any AI coding agent working on **Gym Tracker**
 - **App:** Gym Tracker (`com.cycoel.gymtracker`; debug suffix `.debug`)
 - **Platform & SDK:** Android Native, Kotlin, Jetpack Compose (Material 3 + bundled Inter font), `minSdk = 26`, `targetSdk = 36`, `compileSdk = 36`, `versionName = 0.1.0` (`versionCode = 1`)
 - **Stack:** Room SQLite (`SCHEMA_VERSION = 1`, 12 entities, exported `app/schemas/com.cycoel.gymtracker.data.local.database.GymTrackerDatabase/1.json`), DataStore Preferences, Hilt, WorkManager, Navigation Compose, `kotlinx-serialization-json`, custom Compose `Canvas` charts, custom streaming OOXML `.xlsx` writer
-- **Status:** **MVP Milestones M0–M8 + Post-MVP, UI/UX Polish (Paket 1 & 2) & Physical-Device Perf/Rest-Timer Notifications Completed** (`109/109` JVM/Robolectric tests across 30 suites, `3/3` API 36 instrumented tests verified on both emulator and physical vivo V2441, `lintDebug` & `lintRelease` 0 errors, R8 release APK `2.70 MB`, full ID/EN localization, adaptive + monochrome launcher icon, conditional release signing config, offloaded tab-switch performance + lazy Analytics caching, and live chronometer ongoing Rest Timer notification + quick Sound toggle)
+- **Status:** **MVP Milestones M0–M8 + Post-MVP, UI/UX Polish (Paket 1 & 2) & Physical-Device Perf/Rest-Timer Delivery Hardening Completed** (`111/111` JVM/Robolectric tests across 30 suites, `3/3` API 36 instrumented tests verified on both emulator and physical vivo V2441, `lintDebug` & `lintRelease` 0 errors, R8 release APK `2.71 MB`, full ID/EN localization, adaptive + monochrome launcher icon, conditional release signing config, offloaded tab-switch performance + lazy Analytics caching, and reliable `setAlarmClock` + anti-negative `setTimeoutAfter` Rest Timer delivery with inline Exact Alarm prompt & quick Sound toggle)
 - **Known Post-MVP Next Steps:** Physical multi-OEM device testing (Android 8–14), upload keystore generation & Play Store listing assets, or v0.2+ feature roadmap.
 
 ---
@@ -53,7 +53,7 @@ Do **not** load every doc at session start. Open only the relevant file/section:
 - Architecture & schema contracts → `docs/TECHNICAL_ARCHITECTURE.md`
 - Handoff guardrails & DoD → `docs/CODING_AGENT_HANDOFF.md`
 - UI visual specs → `docs/design/`
-- Engineering decision log (`ENG-01`–`ENG-46`) → `DECISIONS.md` (read tail or grep ID)
+- Engineering decision log (`ENG-01`–`ENG-47`) → `DECISIONS.md` (read tail or grep ID)
 - Milestone history → `IMPLEMENTATION_STATUS.md`
 - Release Gate matrix, signing & known limitations → `docs/RELEASE_BUILD_AND_QA.md`
 

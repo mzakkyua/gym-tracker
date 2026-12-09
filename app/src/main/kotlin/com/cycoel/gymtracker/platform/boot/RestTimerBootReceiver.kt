@@ -1,8 +1,10 @@
 package com.cycoel.gymtracker.platform.boot
 
+import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.util.Log
 import com.cycoel.gymtracker.core.time.ClockProvider
 import com.cycoel.gymtracker.domain.model.RestTimerStatus
@@ -35,7 +37,13 @@ class RestTimerBootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
-        if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) {
+        val isExactAlarmStateChanged =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
+        if (action != Intent.ACTION_BOOT_COMPLETED &&
+            action != Intent.ACTION_MY_PACKAGE_REPLACED &&
+            !isExactAlarmStateChanged
+        ) {
             return
         }
 

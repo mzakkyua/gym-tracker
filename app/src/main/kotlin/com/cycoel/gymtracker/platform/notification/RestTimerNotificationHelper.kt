@@ -120,8 +120,15 @@ object RestTimerNotificationHelper {
         dueAtEpochMs: Long,
         planName: String,
         language: AppLanguage = AppLanguage.INDONESIAN,
+        nowEpochMs: Long = System.currentTimeMillis(),
     ) {
         if (!hasNotificationPermission(context)) return
+
+        val remainingMs = dueAtEpochMs - nowEpochMs
+        if (remainingMs <= 0L) {
+            cancelOngoingNotification(context)
+            return
+        }
 
         ensureChannels(context)
         val localized = AppLocaleManager.localizedContext(context, language)
@@ -157,6 +164,8 @@ object RestTimerNotificationHelper {
             .setWhen(dueAtEpochMs)
             .setUsesChronometer(true)
             .setChronometerCountDown(true)
+            // Guarantee SystemUI auto-dismisses the countdown at 00:00 so it never ticks negative (-00:01).
+            .setTimeoutAfter(remainingMs)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
